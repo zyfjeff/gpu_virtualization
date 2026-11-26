@@ -61,7 +61,7 @@ cd labs/baremetal/s06-abi-drift
   0x0000c96f  368 → 376  (+8)  BLACKWELL_CHANNEL_GPFIFO_A
   0x0000ca6f  368 → 376  (+8)  BLACKWELL_CHANNEL_GPFIFO_B
 
-=== E. 核对 primer §3.5 举的例子 ===
+=== E. 核对 war story 举的例子 ===
   0x906f GF100_CHANNEL_GPFIFO
     guest fallback (595.58.03): 368
     v535_129_03: 360   v580_178_04: 368   v595_71_05: 368
@@ -76,7 +76,7 @@ cd labs/baremetal/s06-abi-drift
 | # | 判据 | 说明 |
 |---|---|---|
 | 1 | **至少一个版本对的 sizeof 差异非零** | 证明"同一 class 的 sizeof 随 release 变" |
-| 2 | `0x906f` 在 595 为 **368**、615 为 **376** | 印证 primer §3.5 与 `:2078-2088` 的 war story |
+| 2 | `0x906f` 在 595 为 **368**、615 为 **376** | 印证讲义 §3.2 与 `:2078-2088` 的 war story |
 | 3 | `0xa06c` 在 595 为 **20**、615 为 **28** | 同上（"gained two words"） |
 | 4 | 595→615 的变化**不止 2 个 class** | **本实验的增量发现**：整个 GPFIFO 家族跨 8 架构 + TSG，共 12 个 |
 | 5 | guest fallback 与 595 系列差异为 **0** | **细微结论**：fallback 对本机恰好正确，但那是巧合不是保证 |

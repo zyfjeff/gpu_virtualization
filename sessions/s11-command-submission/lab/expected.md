@@ -65,11 +65,11 @@ cuobjdump -all ./your_cuda_program     # 列出嵌入的 SASS/PTX 段
 nvdisasm ...                            # 反汇编 SASS
 ```
 
-对照 primer §1.3。**判读**：确认"普通 ELF 里嵌着 GPU 代码数据块"。
+**判读**：确认"普通 ELF 里嵌着 GPU 代码数据块"。SASS 绑定架构、PTX 不绑定，PTX 存在的唯一理由是前向兼容。
 
 ### C2. 手工推演一次提交
 
-对照 **primer §6.8（行 1490-1621）的字节级走查**，自己推演：
+对照**讲义 §7 的七步字节级走查**，自己推演：
 1. 写 pushbuffer 的哪些字节（方法头 + 数据）
 2. 写 GPFIFO entry 的那 64 位（指向 pushbuffer 片段）
 3. 写 USERD 的 `GP_PUT`

@@ -6,7 +6,7 @@
 #   ② 模块类型（Open vs Proprietary）
 #   ③ host 上的固件文件与大小（gsp_tu10x / gsp_ga10x）
 #   ④ ogkm 仓库里有没有固件（应没有）
-#   ⑤ kernel_gsp.c / rpc.c 行数（与 primer 引的 580 对照 → 漂移）
+#   ⑤ kernel_gsp.c / rpc.c 行数（与 ogkm 580 对照 → 漂移）
 #   ⑥ RPC_QUEUE_COUNT
 #   ⑦ EnableGpuFirmware 开关（注意：不是 NV_REG_STR_RM_DISABLE_GSP_FW）
 set -euo pipefail
@@ -47,7 +47,7 @@ if [ -d "$OGKM" ]; then
     RPC="$OGKM/src/nvidia/src/kernel/vgpu/rpc.c"
     [ -f "$KG" ] && wc -l "$KG"
     [ -f "$RPC" ] && wc -l "$RPC"
-    echo "对照 primer §8.2（ogkm 580.126.20）: kernel_gsp.c 5691 行, rpc.c 11650 行"
+    echo "对照 ogkm 580.126.20: kernel_gsp.c 5691 行, rpc.c 11650 行"
     echo "判读: 差值即**外壳也在漂移**的证据"
 fi
 

@@ -2,7 +2,7 @@
 
 > **Part I — 下降到用户态** · 约 2h · Tier 1 实验（裸机，已验证可跑）
 > 承接 S1 残留问题：*那 537 个 ioctl 构成的"内核 ABI"到底是什么？*
-> 复用来源：primer §1.1（三个心智模型）、§1.2（用户态库逐个说明）、§2.1-2.2（BAR 与设备节点）
+> **本讲自包含**：所需事实与代码全部写在这里。出处以 `文件:行` 标注（ogkm = `NVIDIA/open-gpu-kernel-modules`）。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---
@@ -55,7 +55,7 @@ libcuda.so          ← 随驱动发布，**唯一直接对内核发 ioctl 的�
 nvidia.ko / nvidia-uvm.ko
 ```
 
-**为什么必须只有 `libcuda` 对内核说话？** 因为 primer §1.1 的第一条心智模型：
+**为什么必须只有 `libcuda` 对内核说话？** 因为第一条硬性约束：
 
 > **用户态和内核态驱动必须同版本。** NVIDIA 不承诺内核 ABI 稳定。驱动启动时用 `NV_ESC_CHECK_VERSION_STR` 核对版本串，不匹配直接拒绝。
 
@@ -80,7 +80,7 @@ gVisor 的设计提案把这条写成核心难点：
 
 ### 2.4 BAR 是孔径，不是内存
 
-第三个困惑的答案。primer §2.1 的权威定义（取自 ogkm 580.126.20，`kernel-open/common/inc/nv.h:284-287`）：
+第三个困惑的答案。权威定义取自 ogkm 580.126.20，`kernel-open/common/inc/nv.h:284-287`：
 
 ```c
 #define NV_GPU_NUM_BARS         3
@@ -109,7 +109,7 @@ gVisor 的设计提案把这条写成核心难点：
 
 ### 3.1 设备节点：guest 侧要伪造的就是这张表
 
-primer §2.2：
+设备节点全表：
 
 | 节点 | 模块 | 作用 |
 |---|---|---|
@@ -132,7 +132,7 @@ primer §2.2：
 
 ### 3.2 一处文档错误：`libvulkan_nvidia.so` 不存在
 
-primer §1.2 明确标注：
+本项目代码里有一处明确标注：
 
 > ⚠️ **一处仓库文档的不准确表述。** `ARCHITECTURE.md:10` 写 "the real `libvulkan_nvidia.so`" —— 但 NVIDIA **没有**叫这个名字的库。实际的 Vulkan ICD 是 `nvidia_icd.json` + `libGLX_nvidia.so.0`（`device/src/userspace.rs:840, 918-929`）。这是行文上的简称，照它去找文件会找不到。
 
@@ -140,7 +140,7 @@ primer §1.2 明确标注：
 
 ### 3.3 搬运方对库"毫无理解"
 
-primer §1.3 有一句很诚实的话：
+代码里有一句很诚实的话：
 
 > 与 PTX JIT 相关的只有一行注释：`device/src/userspace.rs:222` 的 `Compute` 能力说明 —— "CUDA, OpenCL and the PTX JIT." 也就是说搬运方对这个库**毫无理解**，只是按 manifest 把它搬进 guest。
 
@@ -206,7 +206,7 @@ find / -name "libvulkan_nvidia*"         → (空)
 }
 ```
 
-→ **`libGLX_nvidia.so.0`**，与 primer §1.2 一致，与 `ARCHITECTURE.md:10` 不一致。**文档错误已真机确认。**
+→ **`libGLX_nvidia.so.0`**，与本项目代码（`device/src/userspace.rs:840, 918-929`）一致，与 `ARCHITECTURE.md:10` 不一致。**文档错误已真机确认。**
 
 **⑤ BAR 与显存的 60 倍差**
 

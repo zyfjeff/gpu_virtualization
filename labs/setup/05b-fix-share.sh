@@ -60,7 +60,7 @@ echo "新建软链: $created"
 # ── 2. ICD / layer / vendor JSON ──────────────────────────────────
 echo
 echo "--- 2. 补 JSON 清单（从任一合法路径）---"
-# 目标路径必须保留目录尾巴（primer §1.2：loader 只认 vulkan/icd.d/）
+# 目标路径必须保留目录尾巴（Vulkan loader 只认 vulkan/icd.d/，见 S2 讲义）
 declare -A WANT=(
     ["nvidia_icd.json"]="share/vulkan/icd.d/nvidia_icd.json"
     ["nvidia_icd_vksc.json"]="share/vulkan/icd.d/nvidia_icd_vksc.json"

@@ -2,7 +2,7 @@
 
 > **Part I — 下降到用户态** · 约 2h · Tier 1 实验（裸机，已验证可跑）
 > 承接 S2 残留问题：*参数块里的指针、handle、fd 是什么？为什么恰好是不能过界的三件？*
-> 复用来源：primer §4.1-4.4（ioctl 命名空间）、§3.1-3.2（handle 与三个核心 escape）
+> **本讲自包含**：所需事实与代码全部写在这里。出处以 `文件:行` 标注。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---
@@ -13,7 +13,7 @@ S2 确定了 `libcuda.so` 是那 537 个 ioctl 的发出者。现在看这份契
 
 三个具体的困惑：
 
-1. **ioctl 号够用吗？** S1 解码出 `nr=0x2a` 是 `RM_CONTROL`。但 primer §4.4 说 `nvidia-drm` **也**用 `0x4f`，modeset 用 type `'m'` 把**所有**子命令塞进**一个** ioctl 号。那 `nr` 到底能不能唯一标识一个操作？
+1. **ioctl 号够用吗？** S1 解码出 `nr=0x2a` 是 `RM_CONTROL`。但 `nvidia-drm` **也**用 `0x4f`，modeset 用 type `'m'` 把**所有**子命令塞进**一个** ioctl 号。那 `nr` 到底能不能唯一标识一个操作？
 2. **`ioctl()` 返回 0 就是成功吗？** 一个 CUDA 程序跑完，`strace` 显示所有 ioctl 都 `= 0`。但程序真的每步都成功了吗？
 3. **参数块里为什么有指针、handle、fd？** `NVOS64_PARAMETERS` 里有 `pAllocParms`（一个用户态指针）、`hRoot`/`hObjectNew`（handle）、`NVOS02` 里还内嵌一个 fd。这三样东西有什么共同点？
 
@@ -110,7 +110,7 @@ RM 的 `status` 字段表达的是**"RM 执行这个命令的结果"**。
 
 ### 3.1 三个核心 escape 与它们的参数结构
 
-primer §3.2：
+三个核心 escape：
 
 | escape | nr | 参数结构 | size | 作用 |
 |---|---|---|---|---|
@@ -167,7 +167,7 @@ struct NVOS64_PARAMETERS {
 
 ### 3.2 四个 handle 字段
 
-primer §3.1：
+四个 handle 字段：
 
 | 字段 | 含义 |
 |---|---|
@@ -184,9 +184,9 @@ primer §3.1：
 
 ### 3.3 两套命名空间的完整表
 
-前端（`gen/src/ioctl.rs:26-38`，primer §4.2）：`CARD_INFO` 200 / `REGISTER_FD` 201 / `ALLOC_OS_EVENT` 206 / `CHECK_VERSION_STR` **210** / `IOCTL_XFER_CMD` 211 / `SYS_PARAMS` 214 / `NUMA_INFO` 215 / `EXPORT_TO_DMABUF_FD` 217 …
+前端（`gen/src/ioctl.rs:26-38`）：`CARD_INFO` 200 / `REGISTER_FD` 201 / `ALLOC_OS_EVENT` 206 / `CHECK_VERSION_STR` **210** / `IOCTL_XFER_CMD` 211 / `SYS_PARAMS` 214 / `NUMA_INFO` 215 / `EXPORT_TO_DMABUF_FD` 217 …
 
-RM（`gen/src/ioctl.rs:44-66`，primer §4.3）：`ALLOC_MEMORY` 0x27（NVOS02，**内嵌 fd 在 offset 48**）/ `FREE` 0x29 / `CONTROL` 0x2A / `ALLOC` 0x2B / `DUP_OBJECT` 0x34 / `VID_HEAP_CONTROL` 0x4A（NVOS32，Vulkan/GL 取显存走这条）/ `MAP_MEMORY` 0x4E（NVOS33）/ `EXPORT_OBJECT_TO_FD` 0x5C / `IMPORT_OBJECT_FROM_FD` 0x5D …
+RM（`gen/src/ioctl.rs:44-66`）：`ALLOC_MEMORY` 0x27（NVOS02，**内嵌 fd 在 offset 48**）/ `FREE` 0x29 / `CONTROL` 0x2A / `ALLOC` 0x2B / `DUP_OBJECT` 0x34 / `VID_HEAP_CONTROL` 0x4A（NVOS32，Vulkan/GL 取显存走这条）/ `MAP_MEMORY` 0x4E（NVOS33）/ `EXPORT_OBJECT_TO_FD` 0x5C / `IMPORT_OBJECT_FROM_FD` 0x5D …
 
 **S1 实验的分布正好落在这两张表上**：`0xc8`=200 CARD_INFO、`0xc9`=201 REGISTER_FD、`0xce`=206 ALLOC_OS_EVENT、`0xd6`=214 SYS_PARAMS、`0xd7`=215 NUMA_INFO；`0x27`/`0x29`/`0x2a`/`0x2b`/`0x4e` 是 RM。
 
@@ -222,7 +222,7 @@ type='F':  445
       1  _IOC(_IOC_NONE, 0, 0x4b, 0)
 ```
 
-→ **印证 §2.2：必须看 type。** 只看 nr 会把 84 条无关 ioctl 误当 NVIDIA 的。注意 `nr=0x49` 在这里 type=0，而 primer §4.4 说 DRM 用 type `'d'` 时也有 `0x49` —— **同号不同 type，不同操作**。
+→ **印证 §2.2：必须看 type。** 只看 nr 会把 84 条无关 ioctl 误当 NVIDIA 的。注意 `nr=0x49` 在这里 type=0，而 DRM 用 type `'d'` 时也有 `0x49` —— **同号不同 type，不同操作**。
 
 **② `ret=0` 但 `status≠0` 的真实实例**
 
@@ -267,9 +267,9 @@ NVOS64 RM_ALLOC: hRoot=0xc1d45903 hParent=0x5c000002
 ```
 
 四个观察：
-- `hObjectNew=0xc1d45902/0xc1d45903` —— **不是递增小整数，是调用者挑的数**（印证 primer §3.1）。而子对象用 `0x5c000001/2/3` 这种**调用者自定义的规整序列**，两种风格共存，进一步说明 handle 由调用者决定。
+- `hObjectNew=0xc1d45902/0xc1d45903` —— **不是递增小整数，是调用者挑的数**（印证 §2.4）。而子对象用 `0x5c000001/2/3` 这种**调用者自定义的规整序列**，两种风格共存，进一步说明 handle 由调用者决定。
 - `hClass=0x0041` = **`NV01_ROOT_CLIENT`**，属于 `ROOT_CLASSES = [0x0, 0x1, 0x41]`（`device/src/nvidia/mod.rs:31-32`）→ **这两次是在建 client，不是建普通对象**（→ S5）
-- `hParent` 逐层指向上一层 → **对象树肉眼可见**，且正是 primer §3 的 **client → device → subdevice** 经典三层
+- `hParent` 逐层指向上一层 → **对象树肉眼可见**，且正是 **client → device → subdevice** 经典三层（S5 展开）
 - **与 ② 完全自洽**：那个 `status=0x56` 的失败发生在 `hObject=0x5c000003`，即 **subdevice**；`cmd=0x2080182a` 的前缀 `0x2080` 正是 subdevice 的 class ID → **命令号里编码着 class ID**（S6 的核心论断，这里提前看到了实证）
 
 **④ `paramsSize==0` 但 `pAllocParms!=NULL`：120 次**

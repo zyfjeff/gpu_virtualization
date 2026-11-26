@@ -78,7 +78,7 @@ GUEST_ARGS="VRAM_LIMIT_MIB=512" \
 
 在 guest 里以 root 跑一个调特权 cmd 的程序。
 
-**预期**：**被拒**。依据 primer §11.10（标题就是"guest 是 root 也没用"）。
+**预期**：**被拒**。依据讲义 §6（"guest 是 root 也没用"）。
 
 **判读**：规则门看的是 **cmd/class 是否在 allowlist**，不是 guest 的 uid 是否 0。
 
@@ -110,7 +110,7 @@ WARN device::nvidia] NvidiaBackend::teardown:
      refused by the RM allowlist: RM_CONTROL cmd 0x2080018d x12
 ```
 
-**这正是讲义 §2.3 与 primer §1.2 的那条警告的活体演示**：
+**这正是讲义 §2.3 与 S2 那条警告的活体演示**：
 
 > `libnvidia-ml` 的很多查询会返回**关于 host 的信息**。
 > `NV2080_CTRL_CMD_GPU_GET_PIDS` 等命令 RM 认为**非特权**，但答的是 **host 的进程列表**。

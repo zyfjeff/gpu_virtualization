@@ -2,7 +2,7 @@
 
 > **Part II — 开源驱动与 RM 对象模型** · 约 2h · Tier 1 实验（裸机，已验证可跑）
 > 承接 S3 残留问题：*`hClass` 是个 ABI 常量，但谁在解释它？这套对象模型的实现在开源部分里吗？*
-> 复用来源：primer §8.1（GSP 是什么）、§7.1（UVM 完全开源）、§9.3（两套 NVOC 标志）
+> **本讲自包含**：所需事实与代码全部写在这里。出处以 `文件:行` 标注（ogkm = `NVIDIA/open-gpu-kernel-modules`）。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---
@@ -35,7 +35,7 @@ NVIDIA 在 2022 年开源了内核模块：[`NVIDIA/open-gpu-kernel-modules`](ht
 
 那个地方就是 **GPU 上的固件**。
 
-primer §8.1 把这条因果讲得很直白：
+这条因果可以讲得很直白：
 
 > 从 515 系列驱动开始，NVIDIA 把 RM 的很大一部分逻辑**从 CPU 上的内核模块搬到了 GPU 上的 GSP 固件里**，这套架构俗称 **GSP-RM**。
 >
@@ -54,9 +54,9 @@ primer §8.1 把这条因果讲得很直白：
 | **RM 的 class 表、权限 flags、参数 sizeof** | ogkm 的**表**（`resource_list.h`、`g_*_nvoc.c`）| ✅ 源码可读 | `rmallow_extract.py` 解析 + **编译 C probe 取 sizeof** |
 | **RM 的核心行为**（对象怎么管、命令怎么执行） | **GSP 固件**（闭源） | ❌ 不可读 | 只能**实测**（`gen/fixtures/*.tsv`，`nvidia_sniffer` 真硬件抓） |
 | **UVM 的全部逻辑**（MMU / fault buffer / CE / 迁移） | `kernel-open/nvidia-uvm/`，**完全开源** | ✅ 源码可读 | `uvm_extract.py` **精确提取** |
-| **GSP 的 RPC 协议、哪些调用被转发** | ogkm 的 CPU 侧（`kernel_gsp.c`、`rpc.c`） | ✅ 外壳可读 | primer §8 逐条核对 |
+| **GSP 的 RPC 协议、哪些调用被转发** | ogkm 的 CPU 侧（`kernel_gsp.c`、`rpc.c`） | ✅ 外壳可读 | 逐条核对源码（S12） |
 
-primer §7.1 的对照句：
+与 RM 的对照句：
 
 > **这一点和 RM 不同**：RM 的核心逻辑已经搬到 GSP 固件里（闭源），开源的只是外壳；而 **UVM 整个是开源的**，包括所有架构相关的 MMU / fault buffer / CE 代码。所以它的命令表可以从源码里精确提取出来，而不必像 RM 那样靠实测。
 
@@ -97,7 +97,7 @@ open-gpu-kernel-modules/          155 MiB（浅克隆 @ tag 595.99.02）
 
 ### 3.2 两套 NVOC 标志的确切位置
 
-primer §9.3（引 `gen/rmallow_extract.py:5-7`）：
+两套标志的确切位置（`gen/rmallow_extract.py:5-7` 头注释）：
 
 | | 标志 | 定义处 | 数据所在 |
 |---|---|---|---|
@@ -134,7 +134,7 @@ primer §9.3（引 `gen/rmallow_extract.py:5-7`）：
 
 ### 3.4 GSP-RM 复用 vGPU 的 RPC
 
-primer §8.2【已核实，ogkm 580.126.20】：
+CPU 侧的三处代码【已核实，ogkm 580.126.20】：
 
 | 位置 | 行数（580） | 是什么 |
 |---|---|---|
@@ -150,7 +150,7 @@ primer §8.2【已核实，ogkm 580.126.20】：
 
 ### 3.5 版本漂移的实证
 
-| | primer 引的 580.126.20 | 本机 595.99.02 实测 |
+| | ogkm 580.126.20 | 本机 595.99.02 实测 |
 |---|---|---|
 | `kernel_gsp.c` 行数 | **5691** | **6726** |
 
@@ -177,11 +177,11 @@ cd labs/baremetal/s04-ogkm-anatomy
 | `kernel-open/` | **9.3 MiB** | 胶水层 + UVM |
 | `src/` | **121 MiB** | RM 外壳，**13× 于 kernel-open** |
 | `resource_list.h` | 118992 B，**212 个 `RS_ENTRY`** | class 表可读 |
-| 前 3 条 RS_ENTRY 的 Internal Class | 全是 **`RmClientResource`** | **印证 primer §3.3 的 RsClient/RmClientResource 区分** |
+| 前 3 条 RS_ENTRY 的 Internal Class | 全是 **`RmClientResource`** | **印证 S5 的 RsClient/RmClientResource 区分** |
 | `g_*_nvoc.c` 生成表 | **188 个** | control flags 可读 |
 | `kernel-open/nvidia-uvm/` | **208 个文件**，含 `uvm_ampere_mmu.c`、`uvm_blackwell_fault_buffer.c` | **UVM 完全开源，连架构相关代码都在** |
-| `kernel_gsp.c` | **6726 行** | vs primer 的 580 版 **5691 行** → **漂移 +1035** |
-| `rpc.c`（在 `vgpu/` 下） | **11824 行** | vs primer 的 580 版 **11650 行** → **漂移 +174** |
+| `kernel_gsp.c` | **6726 行** | vs ogkm 580 版 **5691 行** → **漂移 +1035** |
+| `rpc.c`（在 `vgpu/` 下） | **11824 行** | vs ogkm 580 版 **11650 行** → **漂移 +174** |
 | `RPC_QUEUE_COUNT` | **1**（`message_queue.h:32`） | 只有一条队列 |
 | `gsp_*.bin` 在仓库里吗 | **不在** | 固件随驱动二进制发布，HOST ONLY |
 | **host 上的 Turing 固件** | **`/lib/firmware/nvidia/595.99.02/gsp_tu10x.bin` = 29 MiB** | **TU10x = Turing，T4(TU104) 用的正是它** |
@@ -204,7 +204,7 @@ resource_desc_flags.h:50   RS_FLAGS_ALLOC_NON_PRIVILEGED    NVBIT(8)
 
 - **体量 ≠ 核心**：`src/` 大 13 倍但仍是外壳。判断"核心在哪"要看**逻辑是否可被固件替代**，不是看行数
 - 212 / 188 / 208 这些数字**随 release 变**，不是常数；**不变的是"RM 表可读、UVM 全开源、固件不在仓库"这三条性质**
-- `kernel_gsp.c` 的行数差是**漂移的直接证据**，务必与 primer 标注的 580.126.20 对照读
+- `kernel_gsp.c` 的行数差是**漂移的直接证据**，务必与 ogkm 580.126.20 对照读
 
 ---
 

@@ -59,16 +59,22 @@ S16                                                             ABI 会变，怎
 
 **关键纪律：第 2 段必须先于第 3 段。** 先从"带宽 / 地址空间归属 / 中断归属 / ABI 刚性"这些约束**推出**设计必然性，再看代码验证。**代码是印证，不是来源。**
 
-## 素材来源：重构，不重写
+## 自包含
 
-[`virtio-nvgpu`](https://github.com/nestrilabs/virtio-nvgpu) 项目已有 10000+ 行高质量文档，其中 `docs/nvidia-driver-primer.md`（4074 行）覆盖了从 CUDA 到 GSP 的完整驱动栈。
+**本课程不要求你打开 virtio-nvgpu 的文档。** 所需的 NVIDIA 驱动栈知识 —— 三个 BAR、RM 对象模型、
+GPFIFO entry 位域、USERD 两套定义、doorbell token、GSP RPC 与 WPR、UVM 缺页链、
+RM 权限模型与四层防护 —— **全部写在讲义里**，关键代码内嵌。
 
-**本课程是它的问题驱动重构 + 实验层**，不是重写：
+`文件:行` 形式的标注是**出处**（便于核对与深挖），不是"请去别处看"。
+代码本体在 [`virtio-nvgpu`](https://github.com/nestrilabs/virtio-nvgpu) 与其数据源
+`NVIDIA/open-gpu-kernel-modules`（讲义中简称 **ogkm**）。
 
-- 每讲标注引用的 primer 节号与代码 `file:line`
-- 不复制大段原文，重述为问题驱动 + 指向原文深读
-- 双向索引见 [`reference/primer-map.md`](reference/primer-map.md)
-- **原创部分**：第一性原理推导、全部实验脚本与判读、问题链衔接、实验机实测事实
+**知识来源与核实状态**：讲义区分【已核实】（逐条核对过 ogkm 源码，多引 580.126.20）
+与【通用背景】/【文档自述】。本机 595.99.02 与 580 的差异另行标出。
+来源对照见 [`reference/primer-map.md`](reference/primer-map.md)。
+
+**原创部分**：问题链结构、第一性原理推导、全部实验脚本与判读、活体实测数据、
+以及**三处自我纠错**（见下）。
 
 ## 实验：双层，都真跑
 
@@ -88,7 +94,7 @@ S16                                                             ABI 会变，怎
 
 1. **595.99.02 不在 abi 表集合内** → 落在 595.71.05 与 595.104.02 之间 → `select(v)` 退化 + `exact=false` → **S16 的 drift refusal 有真实靶子**
 2. **Turing T4 上 GSP 活跃** → 打破"GSP 是 Ampere+ 才有"的误解 → **S12 可真机观测**
-3. **两张卡** → primer §12.9「每 UVM file 一个 slot」的多 GPU bug 可复现
+3. **三张卡** → 「每 UVM file 一个 slot」的多 GPU bug 可复现（讲义 S9 已写入该机制）
 
 ## 怎么学
 

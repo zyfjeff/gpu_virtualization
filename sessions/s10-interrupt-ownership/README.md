@@ -2,7 +2,7 @@
 
 > **Part IV — 数据面** · 约 2h · Tier 2 实验（需实验 0 环境）
 > 承接 S9 残留问题：*GPU 画完一帧，guest 怎么知道？*
-> 复用来源：primer §13.5、`ARCHITECTURE.md:132-142`
+> **本讲自包含**：所需机制与代码全部写在这里。出处以 `文件:行` 标注。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---

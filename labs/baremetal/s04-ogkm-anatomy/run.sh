@@ -6,7 +6,7 @@
 #   ② resource_list.h 的 RS_ENTRY 数（class 表）
 #   ③ NVOC 生成表数量（control flags）
 #   ④ UVM 是否完全开源
-#   ⑤ kernel_gsp.c 行数（与 primer 引的 580.126.20 对照 → 版本漂移）
+#   ⑤ kernel_gsp.c 行数（与 ogkm 580.126.20 对照 → 版本漂移）
 #   ⑥ gsp_*.bin 是否在仓库里（应不在）
 #   ⑦ 两套 flags 定义文件是否存在 + flags==0 陷阱实例
 #
@@ -75,7 +75,7 @@ echo
 echo "=== ⑤ kernel_gsp.c 行数（版本漂移证据）==="
 KG="$OGKM/src/nvidia/src/kernel/gpu/gsp/kernel_gsp.c"
 [ -f "$KG" ] && wc -l "$KG"
-echo "对照: primer §8.2 引 ogkm 580.126.20 时为 5691 行"
+echo "对照: ogkm 580.126.20 时为 5691 行"
 RPC="$OGKM/src/nvidia/src/kernel/vgpu/rpc.c"
 [ -f "$RPC" ] && { printf "rpc.c（注意在 vgpu/ 下）: "; wc -l < "$RPC"; }
 echo "--- RPC_QUEUE_COUNT ---"

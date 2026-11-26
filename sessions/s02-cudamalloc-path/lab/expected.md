@@ -79,7 +79,7 @@ nvidia_icd.json
 | ① | `ldd` 输出**无** cuda/nvidia 库 | cudart 静态链接。**这是预期，不是编译错误** |
 | ② | `LD_DEBUG` 出现 `find library=libcuda.so.1` | libcuda 由 dlopen 加载 → **它就是 537 个 ioctl 的发出者** |
 | ③ | `libvulkan_nvidia` 匹配数 **0**，find 为空 | **确认 `ARCHITECTURE.md:10` 表述错误** |
-| ④ | ICD `library_path` = **`libGLX_nvidia.so.0`** | 与 primer §1.2 一致 |
+| ④ | ICD `library_path` = **`libGLX_nvidia.so.0`** | 与本项目代码 `device/src/userspace.rs:840, 918-929` 一致 |
 | ⑤ | BAR1(Region 1) **≪** 显存；**无 Region 2** | 本机 256 MiB vs 15360 MiB = **1/60** |
 | ⑥ | 节点齐全；GPU 数与 nvidiaN 数**可能不等** | 本机 2 卡 vs 4 节点 |
 
@@ -91,10 +91,10 @@ nvidia_icd.json
 |---|---|---|
 | ① `ldd` **有** libcudart | 用了 `-cudart shared` 编译 | 正常，改判据为"libcudart 在但 libcuda 不在" |
 | ② 无 `find library=libcuda` | 程序未真正调 CUDA API；或 LD_DEBUG 输出被吞 | 确认 `cudaMalloc` 真执行；检查 `LD_DEBUG_OUTPUT` 路径可写 |
-| ③ **找到了** libvulkan_nvidia.so | 该驱动版本/发行版确实提供了此名 | 记录版本，与 primer §1.2 的断言对照 —— **这本身是有价值的发现** |
+| ③ **找到了** libvulkan_nvidia.so | 该驱动版本/发行版确实提供了此名 | 记录版本，与讲义 §3.2 的断言对照 —— **这本身是有价值的发现** |
 | ④ ICD 在 `/usr/share/vulkan/icd.d` | 发行版差异 | 两处都查（脚本已覆盖） |
 | ⑤ 看到 Region 2 | 该卡 BAR1 是 32 位 | 记录卡型号；命名陷阱只适用于 64 位 BAR1 |
-| ⑤ BAR1 ≈ 显存 | 开了 Resizable BAR / large BAR | 正常，见 primer §2.1（`nv-pci.c:189-235`） |
+| ⑤ BAR1 ≈ 显存 | 开了 Resizable BAR / large BAR | 正常，见讲义 §2.4（ogkm `nv-pci.c:189-235`） |
 | ⑥ 节点数 == GPU 数 | 该主机 minor 号恰好连续 | 正常，不具普遍性 |
 
 ## 方法论示范：文档也是待验证的断言
@@ -102,10 +102,10 @@ nvidia_icd.json
 子实验 ③④ 是课程的方法论样板：
 
 - `ARCHITECTURE.md:10` 写 "the real `libvulkan_nvidia.so`"
-- primer §1.2 标注这是**行文简称，照它找文件会找不到**
+- 本项目代码（`device/src/userspace.rs:840, 918-929`）表明这是**行文简称，照它找文件会找不到**
 - **真机验证：确实不存在，真实 ICD 是 `libGLX_nvidia.so.0`**
 
-三步：读断言 → 读质疑 → **自己验**。课程后续所有"primer 说 X"的地方，都鼓励这样验一遍。
+三步：读断言 → 读质疑 → **自己验**。课程后续所有"文档说 X"的地方，都鼓励这样验一遍。
 
 ## 与其他讲次的衔接
 

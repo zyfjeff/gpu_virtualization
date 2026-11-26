@@ -1,7 +1,8 @@
 # SYLLABUS — 16 讲问题链
 
 > 每讲格式：**问题** → 第一性原理要点 → 代码锚点 → 实验 → **残留问题**（指向下一讲）
-> 代码锚点相对 `/root/code/virtio-nvgpu`；primer 指 `docs/nvidia-driver-primer.md`
+> 代码锚点相对 `/root/code/virtio-nvgpu`；**ogkm** = `NVIDIA/open-gpu-kernel-modules`。
+> **讲义自包含**：所需知识已写进各讲，`文件:行` 是出处标注而非"去别处看"。
 > 状态：✅ 讲义与代码锚点完成（T1 实验已真跑验证；T2 实验待 guest kernel/rootfs 环境） · 🔧 进行中 · ⬜ 待做
 >
 > **T1 实验已真跑通过的讲次**：S1（ioctl 恒 537）、S2（ldd/LD_DEBUG/ICD/BAR）、S3（sniffer 解码 + status=0x56 实例）、S4（ogkm 解剖）、S5（对象树 + 20 class 名）、S6（ABI 漂移量化）、S9（带宽 6 GB/s，**并据此修正了 S1 的过强论断**）、S12（GSP 观测）、S14（裸机对照组全 PASS）
@@ -25,14 +26,14 @@
 
 ### ✅ S2｜应用调 `cudaMalloc` 时，到底发生了什么？
 - **第一性原理**：应用不 syscall GPU，应用调库。闭源库必须过内核 —— 边界在哪？为什么边界只能是设备节点？
-- **代码**：`driver/virtio_gpu_nv.c:588-595`（cdev 注册）、`:5649-5751`（probe 里建节点）、primer §1.2（用户态库逐个说明）、§2.2（设备节点）
+- **代码**：`driver/virtio_gpu_nv.c:588-595`（cdev 注册）、`:5649-5751`（probe 里建节点）；用户态库分层与设备节点表已写入讲义
 - **实验 T1**：strace 真实 CUDA 程序，抓 open/ioctl/mmap 时序；对照 `/dev/nvidia*` 与 `/proc/driver/nvidia`
 - **复用探针**：`rig-probe-cuda.sh`、`guest-probe-vulkan.sh`（T2）
 - **残留**：这些 ioctl 的参数是什么结构？→ **S3**
 
 ### ✅ S3｜闭源 UMD 和开源 KMD 之间唯一的契约是什么？
 - **第一性原理**：两边唯一共享的是 ioctl ABI。为什么它必须稳定？为什么"稳定"不等于"不变"？
-- **代码**：`gen/src/ioctl.rs:5-16`（两套 escape 命名空间，前端 ≥200 / RM ≤0x5F，靠范围不撞）、`:24-66`、`driver/virtio_gpu_nv.c:366-401`、primer §4.1-4.4
+- **代码**：`gen/src/ioctl.rs:5-16`（两套 escape 命名空间，前端 ≥200 / RM ≤0x5F，靠范围不撞）、`:24-66`、`driver/virtio_gpu_nv.c:366-401`
 - **实验 T1**：手工解码一个真实 ioctl 参数块（用 S1 抓到的 trace）；验证 `_IOC_NR` / `_IOC_SIZE` / type 三字段
 - **残留**：参数里为什么有指针、handle、fd？它们是什么？→ **S4**
 
@@ -49,13 +50,13 @@
 
 ### ✅ S5｜RM 为什么是"对象管理器"而不是"设备驱动"？
 - **第一性原理**：GPU 资源需要命名、继承、权限、生命周期 → 必然是对象树。四个 handle 字段（hRoot/hClient/hParent/hObject）各自解决什么？
-- **代码**：primer §3.1-3.5、`gen/src/rmallow/v595_71_05.rs:779+`（CLASS 表）、`driver/virtio_gpu_nv.c:2106`（rm_alloc）
+- **代码**：`gen/src/rmallow/v595_71_05.rs:779+`（CLASS 表）、`driver/virtio_gpu_nv.c:2106`（rm_alloc）、ogkm `rs_server.c:728-731`（client 判据）
 - **实验 T1**：观察对象树；写小程序调 `RM_ALLOC` 建 client（解释 S1 里"空程序 126 次 ALLOC"）
 - **残留**：为什么 handle 是文件作用域的？→ **S7**
 
 ### ✅ S6｜class ID 为什么改不动？
 - **第一性原理**：闭源 UMD 硬编码 class ID → 它是 ABI。命令号里编码 class ID（`NV2080_CTRL_CMD_*`）。`paramsSize == 0` 陷阱：UMD 不填 size，RM 按 class 自己知道。
-- **代码**：`driver/gen/nvgpu_rmalloc_classes.h`（209 case，钉 595.58.03）、`nvgpu_host_alloc_param_size:2089`（两级 fallback）、`:2078-2088`（**NV_CHANNEL_GROUP 在 595→615 涨了 2 个 word** 的 war story）、primer §3.4/§3.6/§3.7
+- **代码**：`driver/gen/nvgpu_rmalloc_classes.h`（209 case，钉 595.58.03）、`nvgpu_host_alloc_param_size:2089`（两级 fallback）、`:2078-2088`（**NV_CHANNEL_GROUP 在 595→615 涨了 2 个 word** 的 war story）
 - **实验 T1**：对比 595.71.05 与 595.104.02 的 sizeof 差异（**真实 ABI 漂移**）
 - **残留**：显存怎么被 CPU 看到？→ **S9**；**长线残留**：驱动版本变了怎么办？→ **S16 回收**
 
@@ -65,7 +66,7 @@
 
 ### ✅ S7｜指针、handle、fd —— 为什么它们过不了 VM 边界？
 - **第一性原理**：**归属**。地址空间归属、fd 表归属、handle 归属 —— 三者都是"进程本地命名"，跨进程即失效。为什么 fd 比指针更危险（会静默指向 backend 的无关文件）？
-- **代码**：`nvgpu_ioctl_translate_fd:2272`（含 **`guest_fd == -1` 必须原样转发**的 war story `:2306-2316`）、`nvgpu_handle_for_fd:1649`、`nvgpu_fd_translation_entry:328`、primer §10.1-10.3
+- **代码**：`nvgpu_ioctl_translate_fd:2272`（含 **`guest_fd == -1` 必须原样转发**的 war story `:2306-2316`）、`nvgpu_handle_for_fd:1649`、`nvgpu_fd_translation_entry:328`
 - **实验 T1**：观察带 fd 的 ioctl；**T2**：看 guest fd → handle 替换
 - **残留**：那内存本身怎么共享？→ **S8**
 
@@ -97,19 +98,19 @@
 
 ### ✅ S11｜命令怎么到 GPU？—— 写内存 + 敲门铃
 - **第一性原理**：GPU 是协处理器，不"接收调用"。三块内存 + 一个寄存器。为什么 doorbell 在 Volta 前后分家？Turing 属哪边？
-- **代码**：primer §6.1-6.9（GPFIFO 类族、channel/ctxshare/VA space 三者谁套谁、GPFIFO entry 那 64 位、USERD 同一偏移两套定义、doorbell token、**字节级提交走查**）
+- **代码**：ogkm `nvidia-push.c:203-218`（FillGpEntry）、`:474-521`（DoorbellKickoff）、`:1101-1141`（HAL 分支）、`clc361.h:27-33`（doorbell 偏移）、`clc36f.h:48-64`（USERD）、`dev_ram.h:39-52`（硬件位域）。**七步字节级走查已完整写入讲义**
 - **实验 T1**：观察 channel 创建；读 GPFIFO entry
 - **残留**：谁在管这些对象？RM 的逻辑在哪跑？→ **S12（回收 S4 长线残留）**
 
 ### ✅ S12｜RM 的逻辑在哪跑？—— GSP-RM
 - **第一性原理**：为什么把 RM 搬到 GPU 上的 RISC-V？CPU-RM ↔ GSP 的 RPC 边界。哪些调用被转发？固件 `gsp_*.bin` 与 WPR 为什么 **HOST ONLY 绝不进 guest**？
-- **代码**：primer §8.1-8.7、§1.2 表格（`gsp_*.bin` HOST ONLY）、§3.3（`RS_FLAGS_ALLOC_GSP_PLUGIN_FOR_VGPU_GSP` 与 `RMCTRL_FLAGS_GSP_PLUGIN_FOR_VGPU_GSP` **两套 flags 撞名**）
+- **代码**：ogkm `kernel_gsp.c`、`vgpu/rpc.c`、`message_queue.h:31-32`、`nv.c:27`（固件路径）、`gsp_fw_wpr_meta.h`、`nv-firmware-registry.h:55-63`、`rmapi_deprecated_control.c:133-136`；`device/src/userspace.rs:869-872`（HOST ONLY）
 - **实验 T1**：`nvidia-smi -q` 读 GSP Firmware Version；观测 RPC；**本机 Turing T4 上 GSP 活跃**（打破误解）
 - **残留**：UVM 也在 GSP 上吗？→ **S13**
 
 ### ✅ S13｜UVM 为什么是独立世界？
 - **第一性原理**：按需分页 vs 一次性映射。UVM **完全开源**（与 RM 相反）→ 命令表可精确提取。缺页两条来路：硬件中断 / GSP RPC。
-- **代码**：primer §7.1-7.2、`gen/src/uvm/`、`nvgpu_uvm_ioctl:2902`、**两个编码陷阱**：`_IOC_SIZE` 全是 `0x3000`（上界非真值）、`_IOC_NR` 撞号（`UVM_INITIALIZE 0x30000001` vs `UVM_RESERVE_VA 1`）、`gen/src/uvm/mod.rs:89-134`（`InitFlags` 版本漂移：535 mask=0x3 无 pageable bit，615 两个名字同一 bit）
+- **代码**：ogkm `kernel-open/nvidia-uvm/`（208 文件）、`uvm_processors.h:283-285`、`uvm_va_block.h:48-62`、`uvm_global.c:48-68`、`nv_uvm_interface.c:1194`；`gen/src/uvm/`、`nvgpu_uvm_ioctl:2902`、**两个编码陷阱**：`_IOC_SIZE` 全是 `0x3000`（上界非真值）、`_IOC_NR` 撞号（`UVM_INITIALIZE 0x30000001` vs `UVM_RESERVE_VA 1`）、`gen/src/uvm/mod.rs:89-134`（`InitFlags` 版本漂移：535 mask=0x3 无 pageable bit，615 两个名字同一 bit）
 - **实验 T1**：`cudaMallocManaged` 缺页观测；**T2**：`rig-probe-uvm.sh`（7/7）+ `uvmprobe.c`
 - **残留**：为什么本项目不支持 managed memory？→ **S14**
 
@@ -125,7 +126,7 @@
 
 ### ✅ S15｜这不是硬件隔离 —— 信任边界与权限重放
 - **第一性原理**：没有 IOMMU，GPU MMU 是唯一隔离 → host NVIDIA 驱动在信任基里。backend 以服务账号跑，RM 会答应 guest 自己 uid 会被拒的请求 → **backend 必须自己重放 RM 的权限规则**。
-- **代码**：`device/src/posture.rs`、`sandbox.rs`（seccomp + Landlock）、`gen/rmallow_extract.py`（**`flags == 0` 是最特权**的致命陷阱：`RMCTRL_FLAGS_KERNEL_PRIVILEGED` 与 `RS_FLAGS_NONE` 都是 0）、primer §9.1-9.5 / §11.1-11.11、8 条手写 DENY
+- **代码**：ogkm `escape.c:304`、`nv-linux.h:536`（`capable(CAP_SYS_ADMIN)`）、`control.c:677`、`alloc_free.c:612`；`device/src/posture.rs`、`sandbox.rs`（seccomp + Landlock）、`gen/rmallow_extract.py`（**`flags == 0` 是最特权**：`RMCTRL_FLAGS_KERNEL_PRIVILEGED` 与 `RS_FLAGS_NONE` 都是 0）、`gen/src/rmallow/mod.rs:166-208`（8 条手写 DENY）
 - **实验 T2**：`rig-probe-caps.sh`（能力门）+ `rig-probe-vramlimit.sh`（配额）；guest 是 root 也调不动特权命令
 - **残留**：ABI 会演化，这套表怎么跟？→ **S16（回收 S6 长线残留）**
 

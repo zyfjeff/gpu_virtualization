@@ -2,7 +2,7 @@
 
 > **Part II — 开源驱动与 RM 对象模型** · 约 2h · Tier 1 实验（已验证可跑）
 > 承接 S5 残留问题：*为什么命令号里编码 class ID？hClass 为什么是改不动的常量？*
-> 复用来源：primer §3.4（命令号编码 class ID）、§3.5（class 一览 + 漂移例）、§3.6（paramsSize==0）
+> **本讲自包含**：所需事实与代码全部写在这里。出处以 `文件:行` 标注。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---
@@ -31,7 +31,7 @@ S5 建立了对象树。S3 抓到一个失败命令 `0x2080182a`，前缀 `0x208
 
 推论：重编号等于**把所有东西一起换** —— 闭源用户态库、固件、开源内核模块必须同一次发布全部改。而这些组件的发布节奏并不一致（S2：libcudart 随 Toolkit，libcuda 随驱动）。
 
-primer §3.4 的原话：
+源码里的原话：
 
 > 改不动的原因和第 4 节 `NV_ESC_*` 那套稀疏编号一样：**class ID 是 ABI**。闭源用户态库、`nvidia-smi`、CUDA、Vulkan ICD 全都硬编码了它，GSP 固件的 RPC 协议也是。重编号等于把所有东西一起换。
 
@@ -167,7 +167,7 @@ cd labs/baremetal/s06-abi-drift
 
 ```
 0x0000906f  368 → 376  (+8)  GF100_CHANNEL_GPFIFO
-0x0000a06c   20 →  28  (+8)  KEPLER_CHANNEL_GROUP_A      ← primer 举的例子
+0x0000a06c   20 →  28  (+8)  KEPLER_CHANNEL_GROUP_A      ← war story 举的例子
 0x0000a06f  368 → 376  (+8)  KEPLER_CHANNEL_GPFIFO_A
 0x0000a16f  368 → 376  (+8)  KEPLER_CHANNEL_GPFIFO_B
 0x0000b06f  368 → 376  (+8)  MAXWELL_CHANNEL_GPFIFO_A
@@ -180,7 +180,7 @@ cd labs/baremetal/s06-abi-drift
 0x0000ca6f  368 → 376  (+8)  BLACKWELL_CHANNEL_GPFIFO_B
 ```
 
-**这比 primer §3.5 举的两个例子广泛得多**：不是 2 个 class，而是**整个 GPFIFO channel 家族跨 8 个架构 + TSG**，全部 +8。一次结构体改动，波及 12 个 class ID。
+**这比 §3.2 那条 war story 举的两个例子广泛得多**：不是 2 个 class，而是**整个 GPFIFO channel 家族跨 8 个架构 + TSG**，全部 +8。一次结构体改动，波及 12 个 class ID。
 
 **535 → 580 的 23 处变化里有个极端值：**
 

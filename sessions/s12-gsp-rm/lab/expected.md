@@ -30,8 +30,8 @@ Tesla T4 / Tesla T4
 (空 = 不在仓库)
 
 === ⑤ 行数与版本漂移 ===
-6726   kernel_gsp.c        （primer 引 580.126.20 为 5691 → **+1035**）
-11824  vgpu/rpc.c          （primer 引 580 为 11650 → **+174**）
+6726   kernel_gsp.c        （ogkm 580.126.20 为 5691 → **+1035**）
+11824  vgpu/rpc.c          （ogkm 580 为 11650 → **+174**）
 
 === ⑥ RPC_QUEUE_COUNT ===
 message_queue.h:31: #define RPC_TASK_RM_QUEUE_IDX      0
@@ -51,7 +51,7 @@ nv-firmware-registry.h:55: #define NV_REG_STR_ENABLE_GPU_FIRMWARE "EnableGpuFirm
 | ② | 含 `Open Kernel Module` | 开源外壳 + 闭源固件 |
 | ③ | 存在 **`gsp_tu10x.bin`**，且路径含 **`595.99.02`** | 固件名与架构对应；**路径嵌驱动版本** |
 | ④ | ogkm 仓库内**无** `gsp_*.bin` | 固件随驱动二进制发布，HOST ONLY |
-| ⑤ | 行数 **≠** primer 标注的 580 版数字 | **外壳也在漂移** |
+| ⑤ | 行数 **≠** ogkm 580 版数字 | **外壳也在漂移** |
 | ⑥ | `RPC_QUEUE_COUNT == 1` | 只有一条队列 |
 | ⑦ | 键名是 **`EnableGpuFirmware`** | **`NV_REG_STR_RM_DISABLE_GSP_FW` 不存在** |
 
@@ -75,7 +75,7 @@ nv-firmware-registry.h:55: #define NV_REG_STR_ENABLE_GPU_FIRMWARE "EnableGpuFirm
 
 ## 延伸（学生自己做）
 
-1. **判断 S3 抓到的 `cmd=0x2080182a` 走哪条转发路**：对照 primer §8.6 的 GSS-legacy 位模式、§8.3 的三个 ROUTE flag
+1. **判断 S3 抓到的 `cmd=0x2080182a` 走哪条转发路**：用讲义 §7 的 GSS-legacy 位模式与 §4 的三个 ROUTE flag 判定
 2. **两层 RPC 的思考**：本项目转发 RM 调用到 host，host RM 再转发到 GSP。**FINN 序列化发生在哪一层？guest 需要关心吗？**
    答案：不需要。guest 只面对 ioctl ABI；FINN 是 host RM ↔ GSP 的事。**这正是"虚拟化 ABI 而非设备"的收益** —— 下层复杂度被 host 吸收。
 3. 查 `EnableGpuFirmware: 18` 的位含义（对照 `nv-firmware-registry.h:57-63` 的三模式 + 策略位）

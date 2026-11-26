@@ -2,7 +2,7 @@
 
 > **Part VI — 收束** · 约 2h · Tier 1 + Tier 2 实验
 > **回收 S6 长线残留**，并**回到 S1 的问题给出完整回答**
-> 复用来源：`gen/README.md`、primer §11.6、§14.2、`driver/virtio_gpu_nv.c:4959-5365`
+> **本讲自包含**：所需机制与代码全部写在这里。出处以 `文件:行` 标注。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---

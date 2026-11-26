@@ -82,7 +82,7 @@ BACKEND_ARGS="--caps graphics,compute,video,utility" \
 ### 延伸
 
 1. 故意让 window 变小（VMM 配置），观察 `-ERANGE`（`:3090-3097`）
-2. 多 GPU（本机 2 卡）跑 UVM，对照 primer §12.9 的多 GPU slot bug
+2. 多 GPU（本机 3 卡）跑 UVM，观察"每 UVM file 一个 slot"的多 GPU 限制
 3. 缺 `libdrm.so.2` 时观察 **Vulkan 静默报无 surface 支持**（rig README 的坑）
 
 ## ✅ T2 实测：draw 探针通过，像素数字精确命中（2026-11-26）

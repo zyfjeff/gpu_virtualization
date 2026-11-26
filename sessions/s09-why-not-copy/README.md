@@ -2,7 +2,7 @@
 
 > **Part IV — 数据面** · 约 2h · Tier 1 + Tier 2 实验
 > 承接 S8 残留问题：*帧数据不是显式注册的，它怎么从 guest 到达 GPU？*
-> 复用来源：primer §12.1、§13、`ARCHITECTURE.md:86-118`
+> **本讲自包含**：所需机制与代码全部写在这里。出处以 `文件:行` 标注。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---
@@ -66,7 +66,7 @@ S2 实测 BAR1 = 256 MiB ≪ VRAM 15360 MiB。RM 通过 BAR1 页表把"当时需
 | 窗口大小 | 256 MiB（可 Resizable BAR 放大） | **1 GiB**（创建 VM 时固定） |
 | 映射类型 | write-combine（MMIO 必需） | write-combine（同理） |
 
-**write-combine 不是可选优化，是这类孔径所需的映射类型**（primer §2.1）。
+**write-combine 不是可选优化，是这类孔径所需的映射类型**（S2 §2.4 已讲 BAR1 是 MMIO 孔径）。
 
 ### 2.4 为什么 UVM 信号量池需要第二块区域
 

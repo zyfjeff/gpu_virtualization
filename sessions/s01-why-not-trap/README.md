@@ -2,7 +2,7 @@
 
 > **Part 0 — 问题的提出** · 约 2h · Tier 1 实验（裸机，已验证可跑）
 > 受众：内核/虚拟化工程师。本讲假设你熟悉 virtio、描述符环、doorbell、VM exit。
-> 复用来源：`ARCHITECTURE.md:8-53`、`docs/gpu-sharing-design-comparison.md` §15、`BENCHMARKS.md`
+> **本讲自包含**：所需论断与实测数据全部写在这里。出处以 `文件:行` 标注。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---

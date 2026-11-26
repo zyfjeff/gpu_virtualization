@@ -107,9 +107,9 @@ def main():
         for c, x, y, n in diffs:
             print(f"  0x{c:08x}  {x:>6} → {y:<6} ({y-x:+d})  {n}")
 
-    # ── 重点核对 primer §3.5 举的两个例子 ──
+    # ── 重点核对 war story 举的两个例子 ──
     print("\n" + "=" * 72)
-    print("=== E. 核对 primer §3.5 举的漂移例子 ===")
+    print("=== E. 核对 war story 举的漂移例子 ===")
     print("=" * 72)
     for c, label in [(0x906F, "GF100_CHANNEL_GPFIFO"), (0xA06C, "KEPLER_CHANNEL_GROUP_A")]:
         g = guest.get(c, (None, "?"))[0]

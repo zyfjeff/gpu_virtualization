@@ -65,9 +65,9 @@ uvm_blackwell_fault_buffer.c / .h
 
 === ⑤ kernel_gsp.c 行数 ===
 6726  src/nvidia/src/kernel/gpu/gsp/kernel_gsp.c
-对照: primer §8.2 引 580.126.20 时为 5691 行     → **+1035 行漂移**
+对照: ogkm 580.126.20 时为 5691 行              → **+1035 行漂移**
 rpc.c（在 vgpu/ 下）: 11824
-对照: primer 引 580 时为 11650 行                → **+174 行漂移**
+对照: ogkm 580 时为 11650 行                    → **+174 行漂移**
 message_queue.h:31: #define RPC_TASK_RM_QUEUE_IDX      0
 message_queue.h:32: #define RPC_QUEUE_COUNT            1
 
@@ -96,10 +96,10 @@ resource_desc_flags.h:52: #define RS_FLAGS_ALLOC_PRIVILEGED          NVBIT(9)
 | # | 判据 | 不变性质 |
 |---|---|---|
 | ① | `src/` **远大于** `kernel-open/` | 体量 ≠ 核心；两者都仍是外壳 |
-| ② | `resource_list.h` 存在，`RS_ENTRY` 数百条；前三条 Internal Class 均为 **`RmClientResource`** | class 表源码可读；**印证 primer §3.3 的 RsClient/RmClientResource 区分** |
+| ② | `resource_list.h` 存在，`RS_ENTRY` 数百条；前三条 Internal Class 均为 **`RmClientResource`** | class 表源码可读；**印证 S5 的 RsClient/RmClientResource 区分** |
 | ③ | `g_*_nvoc.c` 上百个；条目含 `flags` / `methodId` / **`paramSize=sizeof(...)`** | control flags 可读；**paramSize 是表达式不是数字 → 必须编译 C probe** |
 | ④ | `nvidia-uvm/` 含 **架构相关** 文件（`uvm_ampere_mmu.c`、`uvm_*_fault_buffer.c`） | **UVM 完全开源**，与 RM 不对称 |
-| ⑤ | `kernel_gsp.c` 行数 **≠** primer 标注的 5691 | **版本漂移的直接证据** |
+| ⑤ | `kernel_gsp.c` 行数 **≠** ogkm 580 版的 5691 | **版本漂移的直接证据** |
 | ⑥ | 仓库内**无** `gsp_*.bin`；host `/lib/firmware/nvidia/<ver>/` **有** | 固件不在开源仓库，HOST ONLY |
 | ⑦ | `RMCTRL_FLAGS_KERNEL_PRIVILEGED == 0` **且** `RS_FLAGS_NONE == 0` | **flags==0 是最特权，不是最宽松** |
 

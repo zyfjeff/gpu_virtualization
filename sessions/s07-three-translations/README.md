@@ -2,7 +2,7 @@
 
 > **Part III — 三件不能原样过界的事** · 约 2h · Tier 1 + Tier 2 实验
 > 承接 S6 残留问题：*参数块里的指针、handle、fd 具体怎么翻译？*
-> 复用来源：primer §10.1-10.3、`ARCHITECTURE.md:76-84`
+> **本讲自包含**：所需机制与代码全部写在这里。出处以 `文件:行` 标注。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---

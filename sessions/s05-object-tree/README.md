@@ -2,7 +2,7 @@
 
 > **Part II — 开源驱动与 RM 对象模型** · 约 2h · Tier 1 实验（裸机，已验证可跑）
 > 承接 S4 残留问题：*RM 为什么用"对象 + class + handle 树"？client 到底是不是对象？*
-> 复用来源：primer §3.1（四个 handle）、§3.3（ROOT_CLASSES）、§3.5（class 一览）、§3.7（完整分配链）
+> **本讲自包含**：所需事实与代码全部写在这里。出处以 `文件:行` 标注（ogkm = `NVIDIA/open-gpu-kernel-modules`）。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---
@@ -51,7 +51,7 @@ S1 的残留问题是"为什么一个什么都不做的 CUDA 程序要建 126 �
 
 ### 2.2 为什么是"树"，而不是平表
 
-四个 handle 字段（primer §3.1）各自解决一件事：
+四个 handle 字段各自解决一件事：
 
 | 字段 | 解决什么 |
 |---|---|
@@ -66,9 +66,7 @@ S1 的残留问题是"为什么一个什么都不做的 CUDA 程序要建 126 �
 
 ### 2.3 handle 为什么由调用者选定，且只在 open file 内有意义
 
-primer §3.1：
-
-> **handle 是调用者自己挑的数字，且只在某一个 open file 的上下文里有意义。**
+**handle 是调用者自己挑的数字，且只在某一个 open file 的上下文里有意义。**
 
 `ARCHITECTURE.md:80-84`：
 
@@ -86,7 +84,7 @@ S3 实验里两种 handle 风格共存正是证据：
 
 ### 2.4 client 的双重身份：是对象，也不是
 
-primer §3.3 把这件事拆得很清楚：
+这件事可以拆得很清楚：
 
 | | `RsClient` | `RmClientResource` |
 |---|---|---|
@@ -96,7 +94,7 @@ primer §3.3 把这件事拆得很清楚：
 
 所以 `RM_ALLOC{hClass=0x41}` 干的是**一次造两样**：一个新的 `RsClient` 容器，加上一个代表它的根资源。
 
-**判据在 ogkm 源码里**（primer §3.3【已核实，580.126.20】，`rs_server.c:728-731`）：
+**判据在 ogkm 源码里**【已核实，580.126.20】（`rs_server.c:728-731`）：
 
 ```c
 NvBool bClientAlloc = (pParams->externalClassId == NV01_ROOT ||
@@ -121,7 +119,7 @@ const ROOT_CLASSES: [u32; 3] = [0x0, 0x1, 0x41];
 
 ### 3.1 最短分配链：四级 RM_ALLOC
 
-primer §3.7。**目标是 2 MiB 显存，escape 号全程 `0x2b`，变的只有 `hClass` 和 `hObjectParent`**：
+**目标是 2 MiB 显存，escape 号全程 `0x2b`，变的只有 `hClass` 和 `hObjectParent`**：
 
 ```
 open("/dev/nvidiactl")  → fd_ctl        ← 身份从这里来（uid / cap_effective）
@@ -156,7 +154,7 @@ open("/dev/nvidia0")    → fd_gpu
 
 ### 3.3 代表性 class 与它们的 params size
 
-primer §3.5（取自 `gen/src/rmallow/v615_71_09.rs`）：
+代表性 class 一览（取自 `gen/src/rmallow/v615_71_09.rs`）：
 
 | class ID | 符号名 | params | 说明 |
 |---|---|---|---|
