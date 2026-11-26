@@ -1,0 +1,117 @@
+From: GPU virtualization course <lab@local>
+Subject: [PATCH] nesbox: expose TSC frequency CPUID leaves so a guest can boot
+ without PIT/HPET
+
+实测根因（2026-11-26，Alibaba Cloud Linux 3 / Xeon 8163 / nesbox v0.3.1）：
+
+guest 内核启动到以下三行后**挂住**，所有时间戳停在 [0.000000]：
+
+    tsc: Fast TSC calibration failed
+    tsc: Unable to calibrate against PIT
+    tsc: No reference (HPET/PMTIMER) available
+    tsc: Marking TSC unstable due to could not calculate TSC khz
+
+nesbox 不模拟 PIT/HPET/PMTIMER（microVM 常见做法），因此 guest 必须从
+**CPUID 0x15/0x16** 或 kvm-clock 得到 TSC 频率。但：
+
+  * KVM 的 get_supported_cpuid() 不含 0x15/0x16
+  * guest 日志无 "Hypervisor detected: KVM"，kvm-clock 不可用
+  * 于是无 TSC 频率 → 无法校准 LAPIC timer → 无定时器中断 → 挂住
+
+host 侧实测**有**这些信息（labs/common/cpuid-tsc.c）：
+    CPUID 0x15: eax=2 ebx=200 ecx=0     (ratio 100，crystal 未报)
+    CPUID 0x16: base=2500 MHz bus=100 MHz
+    invariant TSC = yes
+
+本补丁把 host 的 0x15/0x16 透传给 guest，并在 0x15.ecx==0 时用
+0x16 的 base/bus 反推 crystal 频率填上，使 Linux 的
+native_calibrate_tsc() 能直接算出 TSC kHz。
+
+同时确保 leaf 0 的 max basic leaf >= 0x16，否则 guest 不会去读。
+
+---
+ vmm/src/cpuid.rs | 56 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ vmm/src/vm.rs    |  1 +
+ 2 files changed, 57 insertions(+)
+
+diff --git a/vmm/src/cpuid.rs b/vmm/src/cpuid.rs
+--- a/vmm/src/cpuid.rs
++++ b/vmm/src/cpuid.rs
+@@ -135,6 +135,62 @@ fn get(cpuid: &CpuId, function: u32, index: u32, reg: Reg) -> u32 {
+         .unwrap_or(0)
+ }
+ 
++/// Expose the host's TSC frequency leaves (0x15 / 0x16) to the guest.
++///
++/// nesbox emulates no PIT / HPET / PMTIMER, so a guest that cannot read the
++/// TSC frequency from CPUID has no way to calibrate its LAPIC timer, and
++/// therefore no timer interrupt: it hangs right after
++/// "tsc: Marking TSC unstable due to could not calculate TSC khz".
++///
++/// KVM's supported CPUID set does not carry 0x15/0x16, so they are read from
++/// the host directly and injected. When 0x15.ecx (crystal Hz) is zero -- as
++/// it is on many Xeon parts -- it is derived from 0x16's base and bus MHz,
++/// which is the same relation the SDM gives: TSC = crystal * ebx / eax.
++pub fn patch_tsc_frequency(cpuid: &mut CpuId) {
++    // Read the host's own leaves.
++    let (h15a, h15b, h15c) = unsafe {
++        let r = std::arch::x86_64::__cpuid_count(0x15, 0);
++        (r.eax, r.ebx, r.ecx)
++    };
++    let (h16a, h16c) = unsafe {
++        let r = std::arch::x86_64::__cpuid_count(0x16, 0);
++        (r.eax, r.ecx)
++    };
++    let base_mhz = h16a & 0xffff;
++    let bus_mhz = h16c & 0xffff;
++
++    if h15a == 0 || h15b == 0 {
++        log::warn!("cpuid: host has no usable 0x15 ratio; guest TSC calibration may fail");
++        return;
++    }
++
++    let crystal = if h15c != 0 {
++        h15c
++    } else if base_mhz != 0 {
++        // TSC Hz = base_mhz * 1e6 ; crystal = TSC * eax / ebx
++        ((base_mhz as u64 * 1_000_000 * h15a as u64) / h15b as u64) as u32
++    } else {
++        0
++    };
++
++    set(cpuid, 0x15, 0, Reg::Eax, h15a);
++    set(cpuid, 0x15, 0, Reg::Ebx, h15b);
++    set(cpuid, 0x15, 0, Reg::Ecx, crystal);
++    set(cpuid, 0x15, 0, Reg::Edx, 0);
++
++    set(cpuid, 0x16, 0, Reg::Eax, h16a);
++    set(cpuid, 0x16, 0, Reg::Ebx, 0);
++    set(cpuid, 0x16, 0, Reg::Ecx, h16c);
++    set(cpuid, 0x16, 0, Reg::Edx, 0);
++
++    // The guest only reads leaves up to what leaf 0 advertises.
++    let max_basic = get(cpuid, 0, 0, Reg::Eax);
++    if max_basic < 0x16 {
++        set(cpuid, 0, 0, Reg::Eax, 0x16);
++    }
++
++    log::info!(
++        "cpuid: TSC leaves exposed: 0x15 {}/{}/{} Hz, 0x16 base {} MHz bus {} MHz",
++        h15b, h15a, crystal, base_mhz, bus_mhz
++    );
++}
++
+ /// Level types for leaves 0xb / 0x1f, as the SDM numbers them.
+ const LEVEL_INVALID: u32 = 0;
+ const LEVEL_SMT: u32 = 1;
+diff --git a/vmm/src/vm.rs b/vmm/src/vm.rs
+--- a/vmm/src/vm.rs
++++ b/vmm/src/vm.rs
+@@ -239,6 +239,7 @@
+                 machine.threads_per_core,
+                 vendor,
+             );
++            crate::cpuid::patch_tsc_frequency(&mut cpuid);
+             if machine.dedicated && !crate::cpuid::advertise_dedicated(&mut cpuid) && cpu_id == 0 {
+                 log::warn!("dedicated: KVM's CPUID leaves are absent, so the guest is not told");
+             }
