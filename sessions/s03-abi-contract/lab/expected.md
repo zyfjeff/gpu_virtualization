@@ -19,7 +19,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 === ① type 过滤 ===
 总 ioctl:  537
 type='F':  445
-非 'F' 的分布（全部 type=0）:
+非 'F' 的分布（全部 type=0，即 UVM ioctl，见 S1 §4.5）:
      26 _IOC(_IOC_NONE, 0, 0x49, 0)
      26 _IOC(_IOC_NONE, 0, 0x21, 0)
      20 _IOC(_IOC_NONE, 0, 0x1b, 0)

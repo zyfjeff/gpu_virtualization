@@ -231,8 +231,16 @@ strace 不认识 NVIDIA 的 ioctl 名，只打印 `_IOC(...)`。但字段够我�
 ### 4.5 判读要点
 
 - 若你的 ioctl 数**随 N 增长** → 说明该 CUDA 版本/路径每次提交都过内核，本讲论断在该配置下不成立，值得深挖（这本身是好研究题）
-- 537 这个绝对值**依赖驱动版本与 CUDA 版本**，不要当常数背；**不变的是"与 N 无关"这个性质**
-- 另有少量 `_IOC(_IOC_NONE, 0, ...)`（type=0）的 ioctl，**不是 NVIDIA 的**（type 不是 `'F'`），来自其他 fd，忽略
+- 537 这个绝对值**依赖驱动版本与 CUDA 版本**，不要当常数背；**不变的是"与 N 无关"这个性质**（2026-11-27 同机复测：总 622 = RM type='F' 528 + UVM ~94，N=1..10000 恒定，性质不变）
+- 另有少量 `_IOC(_IOC_NONE, 0, ...)`（type=0）的 ioctl。**它们也是 NVIDIA 的 —— 是 `/dev/nvidia-uvm` 上的 UVM ioctl**。UVM 故意不用 `'F'` 编码（两套编码陷阱见 S13）。解码 RM 时按 type 过滤是对的，但不能把它们当"无关噪声"
+
+> ⚠️ **自我纠错（2026-11-27，第四处）**：初版把 type=0 判为"不是 NVIDIA 的，来自其他 fd，忽略"——**错了**。
+> 复测时追了 fd 全生命周期：fd 9 先开 sysfs 文件，关闭后同号被 `/dev/nvidia-uvm` 拿走；
+> 95 条 type=0 ioctl 全部落在该 fd、全部返回 0，第一条就是 `_IOC(_IOC_NONE, 0, 0x1, 0x3000)` = **0x30000001 = `UVM_INITIALIZE`**。
+> 对照 ogkm `uvm_ioctl.h`（Linux 下 `UVM_IOCTL_BASE(i)=i`），raw 号全部可命名：
+> `0x17`=CREATE_RANGE_GROUP、`0x1b`=REGISTER_CHANNEL、`0x21`=MAP_EXTERNAL_ALLOCATION、
+> `0x25`=REGISTER_GPU（本机恰出现 3 次，每卡一次）、`0x49`=CREATE_EXTERNAL_RANGE……
+> S13 本就正确写了"UVM 的 type 不是 'F'"，S1/S3 此前未与之对齐，现已统一修正。
 
 ---
 

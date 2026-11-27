@@ -96,7 +96,7 @@ pub const NV_ESC_RM_LOCKLESS_DIAGNOSTIC: u32   = 0x5F;
 
 **所以任何按 ioctl 号分发的代码必须同时看 type，不能只看 nr。**
 
-**本机实测**：537 条 ioctl 中 **445 条 type='F'**，其余 84+ 条 type=0（非 NVIDIA）：
+**本机实测**：537 条 ioctl 中 **445 条 type='F'（RM）**，其余 84+ 条 type=0（**UVM 的**，不是"非 NVIDIA"——初版误判，见 S1 §4.5 自我纠错）：
 ```
 26  _IOC(_IOC_NONE, 0, 0x49, 0)
 26  _IOC(_IOC_NONE, 0, 0x21, 0)
@@ -104,7 +104,7 @@ pub const NV_ESC_RM_LOCKLESS_DIAGNOSTIC: u32   = 0x5F;
  9  _IOC(_IOC_NONE, 0, 0x17, 0)
  ...
 ```
-注意 `nr=0x49` 在这里 type=0，而 DRM 用 type `'d'` 时也有 `0x49` —— **同号不同 type，不同操作**。
+注意 `nr=0x49` 在这里 type=0（`UVM_CREATE_EXTERNAL_RANGE`），而 DRM 用 type `'d'` 时也有 `0x49` —— **同号不同 type，不同操作**。
 
 ---
 

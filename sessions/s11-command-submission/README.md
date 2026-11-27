@@ -128,7 +128,7 @@ pKernelChannel->pVAS = pKernelChannel->pKernelCtxShareApi->pShareData->pVAS;
 | `GP_ENTRY0_NO_CONTEXT_SWITCH` | `1:1` | 取这段时不切上下文 |
 | `GP_ENTRY0_GET` | `31:2` | pushbuffer 段地址的**低 32 位 >> 2** |
 | `GP_ENTRY1_GET_HI` | `7:0` | 地址的**高 8 位** |
-| `GP_ENTRY1_PRIV` | `8:8` | `USER`(0)/`KERNEL`(1) —— **Ampere 起消失** |
+| `GP_ENTRY1_PRIV` | `8:8` | `USER`(0)/`KERNEL`(1) —— **Turing 起消失**（见下方代际表与事实核查） |
 | `GP_ENTRY1_LEVEL` | `9:9` | `MAIN`(0) / `SUBROUTINE`(1) |
 | `GP_ENTRY1_LENGTH` | `30:10` | 段长度 **>> 2**（21 位，最大 8 MiB） |
 | `GP_ENTRY1_SYNC` | `31:31` | `PROCEED`(0) / `WAIT`(1) |
@@ -157,9 +157,9 @@ static void FillGpEntry(NvPushChannelSegmentPtr segment, NvU32 putOffset,
 
 | 代 | 头文件 | 变化 |
 |---|---|---|
-| Volta | `clc36f.h:262-283` | **最后一个带 `PRIV` 的** |
-| Turing | `clc46f.h:264-282` | — |
-| **Ampere** | `clc56f.h:266-284` | **`GP_ENTRY1_PRIV` 消失**（`#ifdef` 探针实测） |
+| Volta | `clc36f.h:269` | **最后一个带 `PRIV` 的**（`NVC36F_GP_ENTRY1_PRIV 8:8`） |
+| **Turing** | `clc46f.h:270-271` | **`GP_ENTRY1_PRIV` 已消失** —— bit 8 整个跳过：`GET_HI 7:0` 直接接 `LEVEL 9:9` |
+| Ampere | `clc56f.h:272-273` | 同样无 `PRIV` |
 | **Hopper** | `clc86f.h:169-189` | 新增 `GP_ENTRY0_PB_EXTENDED_BASE_OPERAND 24:8` 与 `OPCODE_SET_PB_SEGMENT_EXTENDED_BASE = 0x4` |
 | Blackwell A/B | `clc96f.h` / `clca6f.h` | 沿用 Hopper |
 

@@ -223,7 +223,26 @@ cd labs/baremetal/s06-abi-drift
 
 这正是 `:2078-2088` 注释说"cannot be right for another release"的含义 —— 不是"总是错"，是"**不保证对**"。而静默拷错字节的后果（RM 读越界垃圾）不允许"碰运气"。
 
-### 4.3 判读要点
+### 4.3 第三个维度：class 数量也在漂
+
+对 ogkm **620.73.04** 的事实核查（见 [`reference/fact-check-620.md`](../../reference/fact-check-620.md)）给出一个新维度：
+
+| release | `resource_list.h` 的 `RS_ENTRY` 数 |
+|---|---|
+| 580.126.20 | 209 |
+| 595.99.02 | 212 |
+| **620.73.04** | **225** |
+
+**单调增长，595→620 增加 13 个 class。** 此前只有 sizeof 维度的证据，现在**class 数量维度**也有了。
+
+**同次核查还发现一个规律**：**ABI 定义类头文件极其稳定**
+（`control.h` 权限块、`resource_desc_flags.h`、`cl906f.h` 位域、`message_queue.h` 常量 —— 行号一行没动），
+**实现类 .c 文件漂移大**（`nv_gpu_ops.c` +186、`escape.c` +81）。
+
+→ **这正是本讲论断的印证：标识符与布局稳定，实现可变。**
+→ 也说明**按行号引用源码天然易腐**，应以**符号名 + 值**为主锚点。
+
+### 4.4 判读要点
 
 - **任何非零差异都证明论断**：同一 class 的 sizeof 随 release 变
 - 差异的**具体数值与 class 集合随表版本变**，不是常数

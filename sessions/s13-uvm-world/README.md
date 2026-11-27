@@ -207,6 +207,42 @@ if (events && events->isrTopHalf)
 - `NV_ERR_NO_INTR_PENDING` = 不是给 UVM 的
 - `NV_WARN_MORE_PROCESSING_REQUIRED` = UVM 的 top half 没抢到锁
 
+> **版本演化补充（对 ogkm 620.73.04 的事实核查所得）**：上面所示是 **580 形态**。
+> 620 里这张表被重构了 —— 机制完全不变，但代码形态变了：
+>
+> | | 580 | **620** |
+> |---|---|---|
+> | 变量 | `g_exported_uvm_ops` | **`g_exported_uvm_events`** |
+> | 类型 | `struct UvmOpsUvmEvents` | **`struct UvmEventsLinux`** |
+> | 风格 | 逐字段赋值 | **static 指定初始化器** |
+> | 注册函数 | `…RegisterUvmCallbacks` | **`…RegisterUvmEvents`** |
+> | `startDevice`/`stopDevice=NULL` | 有 | **已移除** |
+>
+> 620 实际（`uvm_global.c:48-69`）：
+> ```c
+> static struct UvmEventsLinux g_exported_uvm_events =
+> {
+>     .isrTopHalf = uvm_isr_top_half_entry,
+>     .suspend = uvm_suspend_entry,
+>     .resume = uvm_resume_entry,
+>     .drainP2P = uvm_suspend_and_drainP2P_entry,
+>     .resumeP2P = uvm_resumeP2P_entry,
+> };
+> static bool g_ops_registered = false;
+> static NV_STATUS uvm_register_callbacks(void)
+> {
+>     NV_STATUS status = NV_OK;
+>     status = uvm_rm_locked_call(nvUvmInterfaceRegisterUvmEvents(&g_exported_uvm_events));
+>     if (status != NV_OK) return status;
+>     g_ops_registered = true;
+>     return NV_OK;
+> }
+> ```
+>
+> **"UVM 不自己注册中断、交回调表给 RM"这条论断在两个版本都成立** ——
+> 但**开源代码也会重构**，这是 S6/S16"ABI 与实现都会演化"的又一实例。
+> 详见 [`reference/fact-check-620.md`](../../reference/fact-check-620.md)。
+
 **注意 UVM 返回 `NV_OK` 之后 RM 仍然跑自己的 `rm_isr()`**（`nv.c:2861`）—— **两者不是互斥关系，UVM 只是先被问一遍。**
 
 ### 第 1 层：GSP 那条来路是一次具体的 event

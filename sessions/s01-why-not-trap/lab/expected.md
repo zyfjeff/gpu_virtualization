@@ -90,7 +90,7 @@ N        each   ioctl数   程序输出
 | 编译失败 | CUDA 13 对老架构支持变化 | T4 是 Turing(sm_75)，CUDA 13 仍支持；必要时 `-arch=sm_75` |
 | `result != N` / FAIL | kernel 未生效或同步问题 | 检查 `cudaDeviceSynchronize` 与错误检查宏 |
 | ioctl 数远小于 537 | 复用了已有 context（同进程多次跑） | 每次都是新进程，strace 独立计数 |
-| type 不是 `0x46` | 抓到了非 NVIDIA fd 的 ioctl | 过滤 `_IOC_NONE, 0, ...` 那些（type=0，非 NVIDIA） |
+| type 不是 `0x46` | 多为 `/dev/nvidia-uvm` 上的 **UVM ioctl**（type=0 是 UVM 的编码，见 S13），少数来自其他 fd | 解码 RM 时按 type 过滤；但别把 type=0 当非 NVIDIA（S1 §4.5 有自我纠错与逐号解码） |
 
 ## 与其他讲次的衔接
 

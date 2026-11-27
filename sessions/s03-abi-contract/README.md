@@ -208,7 +208,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 
 ### 4.1 实测结果（2026-11-26，Tesla T4 / 595.99.02 / CUDA 13.2）
 
-**① type 过滤：537 条 ioctl 里只有 445 条是 NVIDIA 的**
+**① type 过滤：537 条 ioctl 里 445 条是 RM 的（type='F'）**
 
 ```
 总 ioctl:  537
@@ -222,7 +222,9 @@ type='F':  445
       1  _IOC(_IOC_NONE, 0, 0x4b, 0)
 ```
 
-→ **印证 §2.2：必须看 type。** 只看 nr 会把 84 条无关 ioctl 误当 NVIDIA 的。注意 `nr=0x49` 在这里 type=0，而 DRM 用 type `'d'` 时也有 `0x49` —— **同号不同 type，不同操作**。
+→ **印证 §2.2：必须看 type。** 只看 nr 会把 84 条 **UVM ioctl** 误当 RM 的 —— 它们也是 NVIDIA 的，但属于 `/dev/nvidia-uvm` 的命名空间（type=0 是 UVM 的刻意编码，见 S13）。注意 `nr=0x49` 在这里 type=0（`UVM_CREATE_EXTERNAL_RANGE`），而 DRM 用 type `'d'` 时也有 `0x49` —— **同号不同 type，不同操作**。
+
+> ⚠️ **自我纠错（2026-11-27）**：初版称这 84 条为"无关 ioctl（非 NVIDIA）"——错了，它们是 UVM 的。fd 生命周期追踪与逐号解码证据见 S1 §4.5。
 
 **② `ret=0` 但 `status≠0` 的真实实例**
 
