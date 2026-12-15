@@ -80,7 +80,11 @@ S3 实验里两种 handle 风格共存正是证据：
 - `0xc1d4592e/0xc1d4592f` —— 看似随机（client 根）
 - `0x5c000001/2/3/4` —— 规整递增（子对象）
 
-**都是调用者挑的**，RM 不分配。
+> ⚠️ **修正（2026-11-28，rm_hello 真机实证）**：初版说"都是调用者挑的，RM 不分配"——**对 client 根不成立**。
+> 手写程序传 `hObjectNew=0x1000` 建 client，RM 返回 `0xc1d02cdc`：**client handle 由 RM 赋值，必须读回**；
+> 普通对象（device/subdevice/memory）的调用者 handle 原样保留。
+> 所以 `0xc1d0xxxx` 系列是 RM 分配器的输出，`0x5c00000x` 系列才是调用者风格。
+> 完整例子与八个调试坑见 [walkthrough.md](walkthrough.md)。
 
 ### 2.4 client 的双重身份：是对象，也不是
 
@@ -209,6 +213,9 @@ backend 侧对称：`device/src/nvidia/osdesc.rs:309 release_registrations`，�
 
 ## 4. 实验（Tier 1，裸机，已验证）
 
+> **完整端到端例子**：[walkthrough.md](walkthrough.md) + [`rm_hello.c`](../../labs/baremetal/s05-object-tree/rm_hello.c) ——
+> 不用 CUDA，亲手 open→client→device→subdevice→显存→map→CPU 写读→级联 free，真机 PASS，含八个调试坑的完整复盘。
+
 脚本：[`labs/baremetal/s05-object-tree/run.sh`](../../labs/baremetal/s05-object-tree/run.sh)
 判读：[`lab/expected.md`](lab/expected.md)
 
@@ -254,6 +261,13 @@ hObjectNew=0x5c000004 hClass=0x2081 hRoot=0xc1d4592f hParent=0x5c000003
 ```
 
 **各 2 次是因为本机有 2 张 T4，CUDA 两张都初始化。** 记录里那条链（`0x41 → 0x80 → 0x2080 → 0xc461`，终点是第一次成功 `MAP_MEMORY`）在本机**完整复现**。
+
+> ⚠️ **复测修正（2026-11-28，3 张 T4 全可见）**：上面"各 2 次因为 2 张卡"的解释**对 0x41 不成立**。
+> 实测计数：`0x0041: 2`，`0x0080/0x2080/0xc461: 3`。
+> **client 是进程/context 的身份根，数量与 GPU 数无关**（2 卡时代 client 恰也是 2，纯属巧合）。
+> 进一步实测：`CUDA_VISIBLE_DEVICES=0` 时 `cudaGetDeviceCount=1`，但 RM 层 device/subdevice/usermode
+> **仍各建 3 套**——**可见性过滤发生在 runtime 层，UMD 在 RM 层仍枚举全部物理卡**。
+> 不变性质：**per-GPU 对象数 = 物理卡数；client 数与卡数解耦**。
 
 本机抓到的全部 20 个 class（实验 ② 输出）：
 
