@@ -1,7 +1,7 @@
 # GPU 虚拟化路线全景 —— 从 API remoting 到 ABI 转发
 
 > S1 的延伸阅读。S1 讲义聚焦"三条路推导"；本文把坐标系补全：
-> **七条路线、CUDA API remoting 深潜、多维对比**。
+> **路线全景（含 kayfabe 的控制面模拟路线）、CUDA API remoting 深潜、多维对比**。
 > 来源标注沿用课程纪律：【已核实】= 本机实测或逐条核对源码；【通用背景】；【文献自述】= 论文/文档声称，未本机复验。
 
 ---
@@ -18,7 +18,7 @@
  │  ② ioctl + mmap（内核 ABI）         ← ABI 转发切这里（唯一窄腰）
  ▼
 KMD（nvidia.ko / 假驱动 / guest 真驱动）
- │  ③ MMIO / DMA / 中断                ← 模拟硬件、vGPU 切这里
+ │  ③ MMIO / DMA / 中断                ← 纯模拟硬件、kayfabe（仅 BAR0 写）、vGPU 切这里
  ▼
 GPU 硬件                              ← 直通 / MIG 不切，直接分硬件
 ```
@@ -30,12 +30,13 @@ GPU 硬件                              ← 直通 / MIG 不切，直接分硬�
 
 ---
 
-## 1. 七条路线总览
+## 1. 路线总览
 
 | # | 路线 | 代表 | 边界位置 | 一句话 |
 |---|---|---|---|---|
 | 0 | **直通** | VFIO passthrough | 不切 | 整卡给一个 VM，无共享。基线 |
-| 1 | **模拟硬件** | kayfabe | ③ | host 假装是 GPU。ISA 闭源 → 知识不可得（S1 约束 B） |
+| 1a | **纯模拟硬件** | **无已知 NVIDIA 实现** | ③ | host 假装是 GPU 并**解析命令缓冲**。引擎语义闭源 → 知识不可得（S1 §5） |
+| 1b | **控制面模拟 + 数据面直通** | **kayfabe** | ③（仅 BAR0 写） | guest 跑**原厂驱动**；假 GSP + 模拟 RM **自己答**控制面，孪生 channel 让 pushbuffer **原样上真引擎、不解析**。§1.1 |
 | 2 | **API remoting·图形** | virgl / Venus | ① | guest 假 UMD 序列化图形 API，host 重放。Mesa 开源才可行 |
 | 3 | **API remoting·计算** | rCUDA / vCUDA / GVirtuS / BitFusion / cricket | ① | guest 拦截 CUDA API，RPC 到 host 真驱动。§2 深潜 |
 | 4 | **容器层 hook** | HAMi / libvgpu.so | ①（进程内） | 同内核同驱动，hook 只为配额/节流/虚拟视图。不是 VM 虚拟化 |
@@ -46,6 +47,73 @@ GPU 硬件                              ← 直通 / MIG 不切，直接分硬�
 注意 5 与 6 的关键区别：**谁在 guest 里跑内核驱动**。ABI 转发跑的是本项目写的假驱动（不理解 RM）；
 vGPU 跑的是 NVIDIA 官方 guest 驱动（NVIDIA 自己维护 guest/host 协议）。
 vGPU 是商业正解但闭源且绑定授权；ABI 转发是外部可自建的路线（gVisor nvproxy 已证明可行）。
+
+**1b 与 5 的关键区别：控制面谁答。** 两者都让真引擎跑 guest 的命令流、都不解析 pushbuffer。
+kayfabe **自己模拟 GSP + RM** 来答控制面（所以要维护逐代 chip 模型与 RPC 布局）；
+virtio-nvgpu **把控制面转发给 host 真 RM**（所以只需要一张 ABI 表）。见 §1.1。
+
+---
+
+## 1.1 kayfabe：控制面模拟 + 数据面直通
+
+> **【文档自述】** 来源为 kayfabe 仓库 `README.md` 与 `ARCHITECTURE.md`（v3，2026-09-26 起，2026-10-15 修订），
+> **未本机复验**。项目自述状态为 **RESEARCH**，无安装器/稳定接口，未完成安全审计。
+> 仓库：<https://github.com/reindertpelsma/kayfabe>
+
+**它不是"模拟硬件"那一档。** 本课程早期把它归为"trap doorbell + 解析命令缓冲 → ISA 闭源所以堵死"，**这是错的**：
+
+> guest 的 user channel（CUDA / Vulkan / NVENC/NVDEC）→ kayfabe 在 host 侧生一个**孪生 channel**
+> （一个 host TSG 对应一个 guest TSG），**"the guest's pushbuffer runs on the real engine unparsed"**。
+> `kf-chan` 的设计原则是 **"Never a CPU executor"** —— 没有 CPU 侧的 GPU 工作执行器。
+
+**它从来不解析命令缓冲**，所以"ISA 闭源"这条论证根本没落在它身上。
+
+### 它理解的是"原厂驱动期望被告知什么"
+
+guest 里跑**原厂 NVIDIA 驱动**（Linux 580.159.04 / Windows 580.88），不需要装任何模块。
+原厂驱动会初始化 GSP、发 RPC、建对象、读寄存器。kayfabe 的立场是：
+
+> **"Control plane: authored, never forwarded."**
+> guest 的 RM 对着一个**假 GSP**（`kf-gsp`）+ **模拟 RM**（`kf-rm` / `kf-chip` / `kf-abi`）说话。
+> **"Nothing the guest sends is replayed to the host."**
+
+答案来自三处，且**每个字段都记录自己来自哪一类**：
+
+| 来源 | 内容 |
+|---|---|
+| **(a) host 真事实** | 通过**非特权** RM control 从真卡读回 |
+| **(b) 生成规则** | family 规则与寄存器偏移，**从 NVIDIA 开源驱动头文件生成**（`kf-chip` / `kf-abi`） |
+| **(c) 编造值** | **"values that it fabricates so that RM's own code accepts them"** |
+
+**这就是知识边界的另一种划法**：需要的不是"GPU 拿命令干什么"（引擎语义，不可得），
+而是"**原厂驱动期望听到什么回答才会继续往下走**"（驱动期望，部分可从开源头生成，其余靠编造 + 让 RM 自己校验）。
+
+### 三类 channel
+
+| 类型 | 谁 | kayfabe 做什么 |
+|---|---|---|
+| **Passthrough** | guest **user** channel（CUDA/Vulkan/NVENC…） | 生 host 孪生 channel，pushbuffer **不解析**上真引擎 |
+| **Translated** | guest **kernel** channel（RM 的 CeUtils scrubber、UVM 的 CE） | 把物理地址的 CE 工作改写到自己的 window，再敲 host ring |
+| **Emulated** | 背后没有 GPU 工作的 channel | 直接在 VMM 里执行 |
+
+### 内存：mirror, never adopt
+
+- **一块 store**：guest 显存就是 host 上的一块分配（`fb-mb=` 指定），guest FB 偏移**即**该分配的偏移；guest sysmem 是 hypervisor 的共享 memfd
+- **"Mirror, never adopt"**：**绝不把 host 指向 guest 的页表**，host 孪生 channel 的 VA 空间用 kayfabe 自己的 host 映射填充
+- **diff 机制**：一个 **PTX walk kernel** 在显存里**就地读 guest 的活页表**，只发出与"host 已确认放置"之间的 **diff**；host 批量 map/unmap（带 TLB-defer 标志、一次 invalidate），逐段 ack（**commit-on-ack**）；被拒的 map 留作差异并重试
+
+> 对照 virtio-nvgpu：本项目是 guest 内核 pin 页 → 发 GPA runs → backend stitch 别名 → 重写一个地址字段（S8）。
+> kayfabe 是**在 GPU 上跑一个 kernel 去读 guest 页表再求 diff**。两条路解决同一个"GPU MMU 只有一级、PTE 吃物理地址"的问题（S1 §5.2）。
+
+### 现状与一处有意思的收敛
+
+- **跑通了**：Turing（TU106/TU116）、Ampere（GA102/104/106）、Ada（AD102/104）、Blackwell（GB205/206，GB202 间歇）均有记录；Windows + Linux guest；RTX 4090 上 70 个 Linux 应用 host 全过、guest 过 66
+- **trap 面极窄**：**只 trap BAR0 的写**，BAR1/BAR2 从不 trap；vCPU 从不阻塞在 host 工作上
+- **一个进程**：QEMU + kayfabe core 链接在一起，没有自己的沙箱子进程（要沙箱就约束整个 hypervisor 进程）
+- **不支持 UVM demand paging**：`UnifiedMemoryStreams` / `UnifiedMemoryPerf` / `conjugateGradientUM` 等明确列为 `unsupported (UVM)`
+
+> **两个独立项目在同一个地方失败** —— kayfabe 与 virtio-nvgpu 都不支持 managed memory。
+> 这是 **S14 第一性原理论断的旁证**：不是实现没做到，是那条路本身与一次性映射互斥。
 
 ---
 
@@ -191,7 +259,7 @@ remoting 里同一机制的作用对象换成 RPC：N 次 launch RPC → 1 次 g
 CUDA 把翻译集中到 `cudaGraphInstantiate` 一次烘焙。
 
 所以准确表述是：**O(N) 的"传输成本"可缓解，O(N) 的"重放成本"与逐 API 竖井不可缓解。**
-S1 讲义"每个调用一次 VM exit"的表述过强（Venus 与 remoting 都用环批处理），已在 S1 标注。
+注意 **Venus 与 remoting 都用环批处理**，所以准确的说法是"逐调用的序列化与重放"，不是"每个调用一次 VM exit"。
 
 ### 2.6 为什么本项目不选它（收束）
 
@@ -236,18 +304,19 @@ S1 讲义"每个调用一次 VM exit"的表述过强（Venus 与 remoting 都用
 
 ## 4. 多维对比总表
 
-| 维度 | 直通 | 模拟硬件 | 图形 remoting | CUDA remoting | 容器 hook | **ABI 转发** | vGPU | MIG |
-|---|---|---|---|---|---|---|---|---|
-| 运行期跨界 | 无 | 每次提交 | 每 API 调用* | 每 CUDA 调用* | 无 | **仅设置期** | 提交走硬件，调度中介 | 无 |
-| 数据面内存所有权（§3） | guest | host | host | host | guest | **host 分配 guest 映射 / pin+stitch** | guest | guest |
-| guest 持真实 GPU 指针 | ✓ | ✗ | ✗ | ✗ | ✓ | **✓** | ✓ | ✓ |
-| 生态覆盖 | 全 | 假硬件 | 图形 | 仅 CUDA | 仅 CUDA | **全（窄腰）** | 全 | 全 |
-| 追演化的面 | 无 | 硬件 ISA | 图形协议 | CUDA API 面 | CUDA 符号 | **ioctl ABI（可提取）** | NVIDIA 内部协议 | 无 |
-| 隔离边界 | VM+IOMMU | host 进程 | host 进程 | host 进程 | **无（同内核）** | VM + GPU MMU + 权限重放（S15） | host 驱动 + 硬件 | **硬件** |
-| 多厂商 | ✓ | ✗ | Mesa 系 | 逐厂商 | **✓（HAMi 卖点）** | ✗（逐厂商内核 ABI） | ✗ | ✗ |
-| guest 内核驱动 | 真 | 假 | 假（Mesa） | 无 | 真（host 注入） | **假（本项目）** | 真（官方 guest 驱动） | 真 |
-| 硬件要求 | IOMMU | 无 | 无 | 无 | 无 | 无 | 授权+支持列表 | Ampere+ |
-| T4 可用 | ✓ | 理论 | ✓ | ✓ | ✓ | ✓ | ✓（时间片） | ✗ |
+| 维度 | 直通 | 纯模拟硬件 | **kayfabe（1b）** | 图形 remoting | CUDA remoting | 容器 hook | **ABI 转发** | vGPU | MIG |
+|---|---|---|---|---|---|---|---|---|---|
+| 运行期跨界 | 无 | 每次提交 | **仅 BAR0 写 trap**（命令流不跨界） | 每 API 调用* | 每 CUDA 调用* | 无 | **仅设置期** | 提交走硬件，调度中介 | 无 |
+| 数据面内存所有权（§3） | guest | host | **host 一块 store**，guest FB 偏移即其偏移 | host | host | guest | **host 分配 guest 映射 / pin+stitch** | guest | guest |
+| guest 持真实 GPU 指针 | ✓ | ✗ | **✓** | ✗ | ✗ | ✓ | **✓** | ✓ | ✓ |
+| 生态覆盖 | 全 | 假硬件 | **全（原厂驱动）** | 图形 | 仅 CUDA | 仅 CUDA | **全（窄腰）** | 全 | 全 |
+| 追演化的面 | 无 | 硬件 ISA | **GSP RPC + RM 对象图 + 逐代 chip 模型**（部分从 ogkm 头生成） | 图形协议 | CUDA API 面 | CUDA 符号 | **ioctl ABI（可提取）** | NVIDIA 内部协议 | 无 |
+| 隔离边界 | VM+IOMMU | host 进程 | VM + 一个非特权 host RM session；**无自己的沙箱** | host 进程 | host 进程 | **无（同内核）** | VM + GPU MMU + 权限重放（S15） | host 驱动 + 硬件 | **硬件** |
+| 多厂商 | ✓ | ✗ | ✗ | Mesa 系 | 逐厂商 | **✓（HAMi 卖点）** | ✗（逐厂商内核 ABI） | ✗ | ✗ |
+| guest 内核驱动 | 真 | 假 | **真（原厂，无需装模块）** | 假（Mesa） | 无 | 真（host 注入） | **假（本项目）** | 真（官方 guest 驱动） | 真 |
+| 硬件要求 | IOMMU | 无 | 无 | 无 | 无 | 无 | 无 | 授权+支持列表 | Ampere+ |
+| T4 可用 | ✓ | 理论 | Turing 有记录（TU106/116；**T4=TU104 未列**） | ✓ | ✓ | ✓ | ✓ | ✓（时间片） | ✗ |
+| managed memory | ✓ | — | **✗ 明确 unsupported** | — | — | ✓ | **✗（S14）** | ✓ | ✓ |
 
 \* 可批处理摊薄传输，摊不掉重放（§2.5）。
 
@@ -278,6 +347,14 @@ S1 讲义"每个调用一次 VM exit"的表述过强（Venus 与 remoting 都用
 
 **本地已核实文档**：`/root/code/virtio-nvgpu/docs/gpu-sharing-design-comparison.md`
 （HAMi hook dlsym 机制、多厂商论点、三方案隔离/开销对比）。
+
+**kayfabe（§1.1，【文档自述】，未本机复验）**：
+- 仓库 <https://github.com/reindertpelsma/kayfabe> —— `README.md`（状态 RESEARCH、各代 die 覆盖记录、UVM unsupported 清单）
+- `ARCHITECTURE.md`（v3，2026-09-26 起 / 2026-10-15 修订）—— "Control plane: authored, never forwarded"、
+  "the guest's pushbuffer runs on the real engine unparsed"、"Never a CPU executor"、三类 channel、
+  "Mirror, never adopt" 与 PTX walk kernel diff / commit-on-ack、只 trap BAR0 写
+- 设计权威文档为其 `docs/design/THE_ARCHITECTURE_v3.md` 与 `THE_DESIGN.md`（本文未逐篇核对）
+- 站点 <https://kayfabe.dev/>
 
 **文献（未本机复验）**：
 - Prades et al., *Performance comparison among three different GPU virtualization solutions*（gVirtuS/DS-CUDA/rCUDA），Cluster 2015 及作者版 PDF（riunet.upv.es）

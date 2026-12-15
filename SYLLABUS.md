@@ -6,7 +6,7 @@
 > **零 GPU 驱动背景**：S3 起术语密集，先读 [`reference/gpu-driver-primer.md`](reference/gpu-driver-primer.md)（10 分钟心智模型）。
 > 状态：✅ 讲义与代码锚点完成（T1 实验已真跑验证；T2 实验待 guest kernel/rootfs 环境） · 🔧 进行中 · ⬜ 待做
 >
-> **T1 实验已真跑通过的讲次**：S1（ioctl 恒 537）、S2（ldd/LD_DEBUG/ICD/BAR）、S3（sniffer 解码 + status=0x56 实例）、S4（ogkm 解剖）、S5（对象树 + 20 class 名）、S6（ABI 漂移量化）、S9（带宽 6 GB/s，**并据此修正了 S1 的过强论断**）、S12（GSP 观测）、S14（裸机对照组全 PASS）
+> **T1 实验已真跑通过的讲次**：S1（ioctl 恒 537）、S2（ldd/LD_DEBUG/ICD/BAR）、S3（sniffer 解码 + status=0x56 实例）、S4（ogkm 解剖）、S5（对象树 + 20 class 名）、S6（ABI 漂移量化）、S9（带宽 6 GB/s，**单流不是瓶颈**）、S12（GSP 观测）、S14（裸机对照组全 PASS）
 > **T2 实验已真跑**：CUDA **10/10**、osdesc **4/4**、draw **全 PASS（red=11858 blue=53678 other=0）**、UVM **6/7**（第 7 项真因为 backend 正确拒绝）、S15 allowlist 拒绝活体证据、S10 fence PASS。见 `SETUP.md`
 
 ---
@@ -16,11 +16,12 @@
 ### ✅ S1｜你会虚拟化网卡，那你会虚拟化 GPU 吗？
 `sessions/s01-why-not-trap/`
 
-- **第一性原理**：三约束推导 —— 帧数据 ~2 GB/s（不能拷贝）、命令缓冲由闭源 UMD 写且格式闭源（host 无法解析 → 模拟硬件堵死）、转发 API 则跨界数 ∝ 工作量且 guest 无真实 GPU 指针（图形：Venus/virgl；计算：rCUDA 式 libcuda 拦截——公开 API 边界可行，但逐 API 竖井）。剩下唯一空间：UMD 留 guest，虚拟化 ioctl + mmap。**可检验预言：ioctl 次数与工作量 N 无关。**
+- **第一性原理**：三约束推导 —— 帧数据 ~2 GB/s（不能拷贝）、命令缓冲由闭源 UMD 写且格式闭源（host 无法解析 → 纯模拟硬件堵死；kayfabe 不解析，另走控制面模拟一路）、转发 API 则跨界数 ∝ 工作量且 guest 无真实 GPU 指针（图形：Venus/virgl；计算：rCUDA 式 libcuda 拦截——公开 API 边界可行，但逐 API 竖井）。剩下唯一空间：UMD 留 guest，虚拟化 ioctl + mmap。**可检验预言：ioctl 次数与工作量 N 无关。**
 - **代码**：`ARCHITECTURE.md:8-53`（813691 帧 / 59 帧一条消息）、`driver/README.md:13-22`（刻意不理解 RM）、`gen/src/ioctl.rs:5-66`、`driver/virtio_gpu_nv.c:366-401`（NVOS54=32B / NVOS64=48B）
 - **实验 T1**：`labs/baremetal/s01-ioctl-count/` — **实测 ioctl 恒为 537（N=1,10,100,1000）**，B 组含 per-iteration memcpy 也是 537。解码出 RM_CONTROL 250 次 / RM_ALLOC 126 次占 70%，type=`0x46`=`'F'`，size 与结构体逐字节吻合
 - **残留**：那 537 个 ioctl 构成的"内核 ABI"到底是什么？→ **S2**
-- **延伸阅读**：[`reference/virt-routes.md`](reference/virt-routes.md) —— 七路线全景 + CUDA API remoting 深潜（拦截点本机实测）；[`assets/s1-routes-map.md`](assets/s1-routes-map.md) —— 层次×路线总览图
+- **延伸阅读**：[`reference/virt-routes.md`](reference/virt-routes.md) —— 路线全景（含 kayfabe 控制面模拟路线）+ CUDA API remoting 深潜（拦截点本机实测）；[`assets/s1-routes-map.md`](assets/s1-routes-map.md) —— 层次×路线总览图
+- **拓展节（§5，第二遍深化）**：**从成本论证到知识论论证**。换轴到"解码 → 解析引用 → 重放"三步；机制根因是**网卡描述符自包含 vs GPU 命令流上下文相关**；反直觉事实 —— GPU 每次抢占都在保存/恢复引擎状态，所以热迁移难**在契约不在能力**（per-arch、随版本变、两端须同构）；与"不能照搬 virtio-net"**同一根因**，并解释 S16 的存在。字节级出处、论据边界（SUBROUTINE 硬件有但驱动未用）与读码陷阱（PBDMA_PB_HEADER 是解码态非原始 word）见 code-reading §8
 
 ---
 
@@ -130,6 +131,7 @@
 - **第一性原理**：没有 IOMMU，GPU MMU 是唯一隔离 → host NVIDIA 驱动在信任基里。backend 以服务账号跑，RM 会答应 guest 自己 uid 会被拒的请求 → **backend 必须自己重放 RM 的权限规则**。
 - **代码**：ogkm `escape.c:304`、`nv-linux.h:536`（`capable(CAP_SYS_ADMIN)`）、`control.c:677`、`alloc_free.c:612`；`device/src/posture.rs`、`sandbox.rs`（seccomp + Landlock）、`gen/rmallow_extract.py`（**`flags == 0` 是最特权**：`RMCTRL_FLAGS_KERNEL_PRIVILEGED` 与 `RS_FLAGS_NONE` 都是 0）、`gen/src/rmallow/mod.rs:166-208`（8 条手写 DENY）
 - **实验 T2**：`rig-probe-caps.sh`（能力门）+ `rig-probe-vramlimit.sh`（配额）；guest 是 root 也调不动特权命令
+- **横向参照**：[`reference/isolation-comparison.md`](reference/isolation-comparison.md) —— virtio-nvgpu / gVisor nvproxy / HAMi 三方对比（威胁模型不同 → 排序≠优劣；沙箱独立重合；强制点决定精度与可绕过性；**per-VM 自律非全局配额**是最弱一环；三方都无真调度器；host→guest 是 VM 方案独有的可追求目标）。上游 §7/§8 的精简重写，保留其诚实边界
 - **残留**：ABI 会演化，这套表怎么跟？→ **S16（回收 S6 长线残留）**
 
 ### ✅ S16｜ABI 会变，怎么办？—— 活表与 drift refusal
