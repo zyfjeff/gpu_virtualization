@@ -5,6 +5,10 @@
 >
 > **本讲自包含**：RM 权限模型与四层防护全部写在这里。
 > 代码出处以 `文件:行` 标注（virtio-nvgpu 或 ogkm），关键代码已内嵌。
+>
+> **横向参照**：[`reference/isolation-comparison.md`](../../reference/isolation-comparison.md) ——
+> virtio-nvgpu / gVisor nvproxy / HAMi 三方对比（威胁模型、攻击面、沙箱、强制点、泄露面、DoS、隔离强度总表）。
+> 本讲讲"这套防护是什么"，那份答"它在同类方案里处于什么位置"。
 
 ---
 
@@ -501,6 +505,10 @@ GUEST_ARGS="VRAM_LIMIT_MIB=512" \
 2. **逐条读那 8 条 DENY**，说明为什么生成规则抓不到每一条
 3. **guest 里跑 `nvidia-smi` 看进程列表是 guest 的还是 host 的** → 验证 §2.3
 4. 用 S3 的 sniffer 抓一个被拒的调用，确认 backend 写的是 **status 而非 errno**
+5. **读 [`reference/isolation-comparison.md`](../../reference/isolation-comparison.md) §5–§6**，回答：
+   为什么"显存 limit 是 per-VM 自律而非全局配额"是本项目**最弱的一环**？
+   为什么同一招（骗应用看到的总量）在 RM 层要改**三处**、在 `libcuda` 层只需改**一处**？
+6. **读该文 §10**，回答：为什么"host 不可信"这个目标**只有 VM 方案在架构上存在**，而容器方案连选项都没有？
 
 ---
 

@@ -20,7 +20,7 @@
 | 文件 | 行数 | 性质 | 课程怎么用 |
 |---|---|---|---|
 | `docs/nvidia-driver-primer.md` | **4074** | **教学素材**（按子系统组织） | **主知识库**，重构为问题链 |
-| `docs/gpu-sharing-design-comparison.md` | 2766 | 设计比对 + 生态调研 | S1 谱系、S15 隔离强度对照 |
+| `docs/gpu-sharing-design-comparison.md` | 2766 | 设计比对 + 生态调研 | **§7/§8 已精简重写为 [`isolation-comparison.md`](isolation-comparison.md)**（S15 横向参照）；§3–§6/§9–§11 各讲已自包含覆盖，未纳入 |
 | `docs/managed-memory-coherence.md` | 2025 | 专题推演 + 失败记录 | **S14 主素材**（含 §0.11 造了测了不工作） |
 | `docs/cross-vm-worklog.md` | 842 | **工程工作日志** | 不作教学主线；查"某决定为什么这样"时溯源 |
 | `docs/driver-analysis.html` | 139 KB | 代码分析（中文） | 走读辅助 |
@@ -103,6 +103,5 @@
 - **第一性原理推导段**（每讲第 2 段）
 - **全部实验脚本与判读**：`labs/`
 - **活体实测数据**：537 恒定 ioctl、443/537 type 过滤、`status=0x56` 实例、对象树、20 个 class 名、ABI 漂移量化（12/23 处、-1568）、带宽 6 GB/s、GSP 观测
-- **机器特有靶子**：595.99.02 无精确表、Turing GSP 活跃、2 卡
-- **两处自我纠错记录**：S3 sniffer 偏移错（24→32）、**S9 带宽论证被实测推翻**
+- **机器特有靶子**：595.99.02 无精确表、Turing GSP 活跃、3 卡
 - **一处代码与注释矛盾的标注**：S16 §3.3（section 4 注释说"3 缺失也读"，代码却 `goto out`）
