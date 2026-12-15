@@ -73,15 +73,8 @@ RM 权限模型与四层防护 —— **全部写在讲义里**，关键代码�
 与【通用背景】/【文档自述】。本机 595.99.02 与 580 的差异另行标出。
 来源对照见 [`reference/primer-map.md`](reference/primer-map.md)。
 
-**独立事实核查**：已对照 **ogkm 620.73.04**（第三个版本）做过一轮逐条核查 ——
-**28 项语义断言确认**（11 项行号也精确命中），**查出并修正 2 处真实错误**
-（`GP_ENTRY1_PRIV` 消失代际应为 Turing 而非 Ampere；firmware MODE 常量名多了 `STR_`）。
-完整报告见 [`reference/fact-check-620.md`](reference/fact-check-620.md)。
-
-**第二轮核查（2026-12-15）**：补查 **virtio-nvgpu driver 代码锚点**（32 条，27 条完全确认，**零事实错误**）
-+ **真机实时核查**（BAR1/GSP/ICD 等头部事实全部仍成立）+ **C probe 取 sizeof**
-（`NV_CHANNELGPFIFO_ALLOCATION_PARAMETERS` 580:368→595:368→620:376，钉死漂移）。
-报告见 [`reference/fact-check-round2.md`](reference/fact-check-round2.md)。
+**独立事实核查**：已对照 **ogkm 620.73.04** 与 **virtio-nvgpu driver 源码**逐条核查（语义断言 + 代码锚点 + 真机实时），
+核心论断全部确认；查出的细节错误均已修正并**保留纠错痕迹**（见各讲注记与下方"四处自我纠错"）。
 
 **原创部分**：问题链结构、第一性原理推导、全部实验脚本与判读、活体实测数据、
 以及**四处自我纠错**（见下）。
@@ -94,7 +87,7 @@ RM 权限模型与四层防护 —— **全部写在讲义里**，关键代码�
 | **T2 VM** | nesbox VMM + virtio-nvgpu backend + guest 内核模块 | 🔧 环境准备中，见 [`SETUP.md`](SETUP.md) |
 
 实验机：下文记作 **`<LAB_HOST>`**（填入你自己的机器地址），**3× Tesla T4**（Turing），驱动 **595.99.02**（Open Kernel Module，**GSP 活跃**），CUDA 13.2，96 核 / 376 GiB。
-全部实测事实见 [`reference/machine-facts.md`](reference/machine-facts.md)。
+实测事实散见各讲实验段与判读。
 
 **T2 复用项目自带的 rig**（`scripts/rig/`）与探针，不另造：`rig-probe-osdesc.sh`（S8）、`rig-probe-uvm.sh`（S13）、`rig-probe-vramlimit.sh` / `rig-probe-caps.sh`（S15）、`guest-probe-draw.sh`（S9）、`rig-probe-rmbench.sh`（S1/S6）。
 
@@ -126,7 +119,7 @@ labs/setup/            实验 0：环境准备脚本（含 KVM 探针）
 labs/baremetal/        Tier 1 实验
 labs/vm/               Tier 2 实验
 labs/common/           共享工具
-reference/             machine-facts / primer-map / glossary / gpu-driver-primer（零 GPU 基础补课）/ virt-routes（七路线全景对比）
+reference/             primer-map / glossary / gpu-driver-primer（零 GPU 基础补课）/ virt-routes（七路线全景对比）
 assets/                图
 ```
 
@@ -134,7 +127,7 @@ assets/                图
 
 **16 讲讲义全部完成**，9 讲的 Tier 1 实验已在 T4 真机跑通。
 
-- [x] 实验机侦察与事实固化（`reference/machine-facts.md`）
+- [x] 实验机侦察与事实固化
 - [x] KVM 标准 API 探针（**全绿 → 无需替换宿主 KVM**，宿主动都不动）
 - [x] T1 通路验证（nvcc 13.2 已装，仅需加 PATH）
 - [x] **16 讲讲义**（五段式 + code-reading + 实验判读）

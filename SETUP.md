@@ -1,6 +1,6 @@
 # SETUP — 环境准备
 
-> 所有事实均为**实测**，见 [`reference/machine-facts.md`](reference/machine-facts.md)。
+> 所有事实均为**实测**。
 > 实验机：下文记作 **`<LAB_HOST>`**（请填入你自己的机器地址；原始实测机的地址已脱敏）。
 > 配置：**3× Tesla T4** / 驱动 595.99.02 / CUDA 13.2 / 96 核 / 376 GiB / Alibaba Cloud Linux 3 / 内核 6.6.102。
 >

@@ -241,7 +241,6 @@ if (events && events->isrTopHalf)
 >
 > **"UVM 不自己注册中断、交回调表给 RM"这条论断在两个版本都成立** ——
 > 但**开源代码也会重构**，这是 S6/S16"ABI 与实现都会演化"的又一实例。
-> 详见 [`reference/fact-check-620.md`](../../reference/fact-check-620.md)。
 
 **注意 UVM 返回 `NV_OK` 之后 RM 仍然跑自己的 `rm_isr()`**（`nv.c:2861`）—— **两者不是互斥关系，UVM 只是先被问一遍。**
 

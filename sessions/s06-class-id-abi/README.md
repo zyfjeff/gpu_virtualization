@@ -225,7 +225,7 @@ cd labs/baremetal/s06-abi-drift
 
 ### 4.3 第三个维度：class 数量也在漂
 
-对 ogkm **620.73.04** 的事实核查（见 [`reference/fact-check-620.md`](../../reference/fact-check-620.md)）给出一个新维度：
+对 ogkm **620.73.04** 的事实核查给出一个新维度：
 
 | release | `resource_list.h` 的 `RS_ENTRY` 数 |
 |---|---|
