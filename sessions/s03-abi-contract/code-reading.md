@@ -96,7 +96,7 @@ pub const NV_ESC_RM_LOCKLESS_DIAGNOSTIC: u32   = 0x5F;
 
 **所以任何按 ioctl 号分发的代码必须同时看 type，不能只看 nr。**
 
-**本机实测**：537 条 ioctl 中 **445 条 type='F'（RM）**，其余 84+ 条 type=0（**UVM 的**，不是"非 NVIDIA"——初版误判，见 S1 §4.5 自我纠错）：
+**本机实测**：537 条 ioctl 中 **445 条 type='F'（RM）**，其余 84+ 条 type=0（**UVM 的**，不是"非 NVIDIA"；逐号解码证据见 S1 §4.5）：
 ```
 26  _IOC(_IOC_NONE, 0, 0x49, 0)
 26  _IOC(_IOC_NONE, 0, 0x21, 0)
@@ -199,15 +199,14 @@ pub(super) const NV_ERR_NOT_SUPPORTED: u32 = 0x56;
 
 ---
 
-## 8. 本课程自己踩的同类坑
+## 8. 一个偏移陷阱：`paramsSize` 在 32，不在 24
 
-本讲 sniffer 初版把 `paramsSize` 读在 offset **24**（实为 `pRightsRequested`，恒 NULL），
-于是"paramsSize==0"的计数**看似成立却是假象**。
+offset **24** 是 `pRightsRequested`（恒 NULL），**32** 才是 `paramsSize`。读错偏移会让"paramsSize==0"的计数**看似成立却是假象**。
 
-对照 `driver/virtio_gpu_nv.c:376-395` 与 `device/src/nvidia/tests.rs:1016-1022`
-（`A_PARAMS_SIZE = 32`）修正后重跑，**120 次这个结论依然成立**，但这次是按正确偏移验证的。
+对着 `driver/virtio_gpu_nv.c:376-395` 与 `device/src/nvidia/tests.rs:1016-1022`
+（`A_PARAMS_SIZE = 32`）核偏移后，**120 次这个结论成立**。
 
-**教训**：**解码 ABI 必须对着结构体定义逐字段核偏移，不能靠猜。**
+**解码 ABI 必须对着结构体定义逐字段核偏移，不能靠猜。**
 这与 `__packed` 那个 bug 同类。本项目用 `offsetof`/`sizeof` 编译探针生成表正是为了杜绝它。
 
 ---

@@ -80,8 +80,8 @@ S3 实验里两种 handle 风格共存正是证据：
 - `0xc1d4592e/0xc1d4592f` —— 看似随机（client 根）
 - `0x5c000001/2/3/4` —— 规整递增（子对象）
 
-> ⚠️ **修正（2026-11-28，rm_hello 真机实证）**：初版说"都是调用者挑的，RM 不分配"——**对 client 根不成立**。
-> 手写程序传 `hObjectNew=0x1000` 建 client，RM 返回 `0xc1d02cdc`：**client handle 由 RM 赋值，必须读回**；
+> **client 根是例外：handle 由 RM 赋值，必须读回。**
+> 手写程序传 `hObjectNew=0x1000` 建 client，RM 返回 `0xc1d02cdc`；
 > 普通对象（device/subdevice/memory）的调用者 handle 原样保留。
 > 所以 `0xc1d0xxxx` 系列是 RM 分配器的输出，`0x5c00000x` 系列才是调用者风格。
 > 完整例子与八个调试坑见 [walkthrough.md](walkthrough.md)。

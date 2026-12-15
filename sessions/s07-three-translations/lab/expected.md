@@ -28,7 +28,7 @@ NVOS64 RM_ALLOC: ... pAllocParms=0x7ffde2376840 pRightsRequested=0x0 paramsSize=
 |---|---|---|
 | `ctl_fd` 是**小整数** | 如 8 | 在 backend 进程里 8 号几乎必然存在且是别的东西 → **"合法地错"** |
 | `pAllocParms` 是**栈地址** | `0x7ffd...` / `0x7ffc...` | 每进程栈布局不同，backend 里大概率无映射 → **可能撞空** |
-| `pRightsRequested` | 恒 `0x0` | **S3 曾把它误读成 paramsSize**，见 S3 方法论插曲 |
+| `pRightsRequested` | 恒 `0x0` | **不是 `paramsSize`** —— paramsSize 在 offset **32**，24 是这个字段（见 S3 的偏移陷阱） |
 | handle 值 | 每次运行不同 | 调用者选定 |
 
 **核心判据**：能指出**fd 是小整数（危险）、指针是栈地址（可能撞空）、handle 是文件作用域（通常报错）** 三种不同失效模式。

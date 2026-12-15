@@ -121,9 +121,9 @@ must know how many bytes to copy_from_user before forwarding.
 
 → **`reserved` 那 4 字节不是编译器产物，是 ABI 的一部分。** 去掉它，整个 RM_ALLOC 路径静默错位。
 
-### 3.5 本课程自己踩的同类坑（方法论）
+### 3.5 同类陷阱：偏移/尺寸靠猜
 
-S3 的 sniffer 初版把 `paramsSize` 读在 offset **24**，实际在 **32**（24 是 `pRightsRequested`）。计数"看似成立却是假象"。对照结构体定义修正后重跑，结论依然成立但这次是**验证过的**。
+`paramsSize` 在 offset **32**，**不是 24**（24 是 `pRightsRequested`）。读错偏移会让计数"看似成立却是假象"，必须对着结构体定义核。
 
 **这与 `__packed` 那个 bug 是同一类错误：偏移/尺寸靠猜，而不是对着定义核。** 本项目用 `offsetof`/`sizeof` 编译探针生成表正是为了杜绝它。
 

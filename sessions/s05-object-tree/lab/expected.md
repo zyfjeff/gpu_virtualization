@@ -100,7 +100,7 @@ handle 具体值（`0xc1d45955` 等）**每次运行都不同**（调用者随�
 | ③ 无层级（parent 全 0） | 只抓到 client 创建阶段 | 确认程序真跑了 CUDA API |
 | ④ `0xc461` 为 0 | 非 Turing 卡（Ampere 用 `0xc561`，Hopper 用别的） | 记录卡架构；对照讲义 §3.3 class 表里的 `VOLTA_USERMODE_A 0xc361` 等 |
 | ④ `tests.rs` 找不到 | REPO 路径错 | 设 `REPO=` |
-| ⑤ paramsSize 全非 0 | sniffer 偏移错（**曾把 24 当 paramsSize，实际在 32**） | 核对 `driver/virtio_gpu_nv.c:376-395`；见 S3 的方法论插曲 |
+| ⑤ paramsSize 全非 0 | sniffer 偏移错（**24 是 `pRightsRequested`，paramsSize 在 32**） | 核对 `driver/virtio_gpu_nv.c:376-395`；见 S3 的偏移陷阱 |
 
 ## 与其他讲次的衔接
 

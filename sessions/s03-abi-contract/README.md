@@ -158,12 +158,12 @@ struct NVOS64_PARAMETERS {
 
 → **结构体尾部填充是 ABI，不是编译器产物。** S6 主线。
 
-> **方法论插曲（本课程真实踩过的坑）**：本讲的 sniffer 初版把 `paramsSize` 读在 offset **24**，
-> 那其实是 `pRightsRequested`（恒为 NULL）。于是"paramsSize==0"的计数**看似成立却是假象**。
-> 对照 `driver/virtio_gpu_nv.c:376-395` 与 `device/src/nvidia/tests.rs:1016-1022`
-> （`A_PARAMS_SIZE = 32`）修正后重跑，**120 次这个结论依然成立**，但这次是按正确偏移验证的。
+> **一个偏移陷阱**：`paramsSize` 在 offset **32**，**不是 24** —— 24 是 `pRightsRequested`（恒为 NULL）。
+> 读错偏移会让"paramsSize==0"的计数**看似成立却是假象**。
+> 对着 `driver/virtio_gpu_nv.c:376-395` 与 `device/src/nvidia/tests.rs:1016-1022`
+> （`A_PARAMS_SIZE = 32`）核偏移后，**120 次这个结论成立**。
 >
-> 教训：**解码 ABI 必须对着结构体定义逐字段核偏移，不能靠猜。**
+> **解码 ABI 必须对着结构体定义逐字段核偏移，不能靠猜。**
 > 这正是本项目为什么用 `offsetof`/`sizeof` 编译探针生成表，而不是手抄（S4 §2.3、S6）。
 
 ### 3.2 四个 handle 字段
@@ -225,7 +225,7 @@ type='F':  445
 
 → **印证 §2.2：必须看 type。** 只看 nr 会把 84 条 **UVM ioctl** 误当 RM 的 —— 它们也是 NVIDIA 的，但属于 `/dev/nvidia-uvm` 的命名空间（type=0 是 UVM 的刻意编码，见 S13）。注意 `nr=0x49` 在这里 type=0（`UVM_CREATE_EXTERNAL_RANGE`），而 DRM 用 type `'d'` 时也有 `0x49` —— **同号不同 type，不同操作**。
 
-> ⚠️ **自我纠错（2026-11-27）**：初版称这 84 条为"无关 ioctl（非 NVIDIA）"——错了，它们是 UVM 的。fd 生命周期追踪与逐号解码证据见 S1 §4.5。
+> 这 84 条**不是"无关 ioctl"**，是 UVM 的。fd 生命周期追踪与逐号解码证据见 S1 §4.5。
 
 **② `ret=0` 但 `status≠0` 的真实实例**
 

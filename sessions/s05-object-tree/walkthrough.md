@@ -91,7 +91,7 @@ FREE client -> status=0x0（device/subdevice/显存连带回收）
 
 **twist（交互版新增，2026-11-29）：free 之后读那个 mmap 指针会怎样？**
 
-预测"段错误"被否证：**子进程读到 `0x0`，没崩**（原写入 `0xdead0000`）。机制两段：
+**free 之后读那个 mmap 指针：读到 `0x0`，不崩**（原写入 `0xdead0000`）。直觉会预测段错误，实际不会。机制两段：
 
 1. **为什么不崩**：VMA 还在；PTE 被撤销后读触发 fault，走 NVIDIA 自定义 fault handler
    （`nv-mmap.c`）——它从 **fd 上的映射上下文**取原物理页 `nv_insert_pfn` 重新插回，
@@ -114,7 +114,7 @@ FREE client -> status=0x0（device/subdevice/显存连带回收）
 | (c) open + REGISTER_FD | 0 |
 
 **结论：权限来自 open 卡节点本身**（per-file GPU 关联）。REGISTER_FD 是 ctl↔卡 fd 的关联机制，
-不是 device alloc 的前提。初版 rm_hello 把两个动作一起加，误归因于注册——变量隔离后修正。
+不是 device alloc 的前提。**两个动作必须分开加才能定位权限来源** —— 一起加会误归因于注册。
 另：重复使用已存在的 handle 报 **0x19 INSERT_DUPLICATE_NAME**。
 
 **交互版加试（2026-12-14）：权限精确到哪张卡？** 只 open `/dev/nvidia1`：
