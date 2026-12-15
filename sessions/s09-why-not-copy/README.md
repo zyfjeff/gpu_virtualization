@@ -37,6 +37,29 @@ S1 算过：4K RGBA 一帧 33.2 MB，60 fps → **1.99 GB/s**。
 
 813691 / 59 ≈ 13791 条消息。若转发 API，这个数会是**数亿**。
 
+**对照传统 virtio：内存所有权方向决定有没有拷贝**【通用背景】
+
+传统 virtio（net/blk）的 buffer 由 **guest 分配**，描述符里是 GPA；而设备 DMA 只认 host 物理地址/IOVA，
+不认 GPA。**所有权与可达性分离** → 软件 backend（vhost/tap、QEMU block）必须在 guest 页与设备可达缓冲
+之间 bounce 一次 memcpy。拷贝不是实现瑕疵，是结构性必然。
+
+生态的演化方向恰是消除 bounce：**vDPA**（硬件 virtio 环 + IOMMU 把 GPA→HPA 映给设备，NIC 直接 DMA guest buffer）、
+**virtio-fs DAX**（映射代替拷贝）。本项目把同一方向做到 GPU，但 GPU 有个 NIC 没有的障碍：
+
+| | NIC | NVIDIA GPU |
+|---|---|---|
+| DMA 地址翻译在哪 | IOMMU（标准、公开） | **GPU 自己的 MMU（GMMU）** |
+| 页表谁管 | 内核 IOMMU 子系统 | **闭源 RM/GSP** |
+| 任意 guest 页能否直接设备可达 | 能（建 IOMMU 映射即可） | **不能**——必须经驱动 ABI 注册/pin/映射 |
+
+所以"guest 分配、设备直读"（vDPA 式）在 NVIDIA 上走不通。本项目的解法是**反转所有权**：
+
+- 数据面内存（VRAM/pushbuffer/USERD）由 **backend 经真 RM 分配**，guest 映射 window → GPU 直接 DMA，零拷贝
+- 反向（guest 进程内存注册给 RM）也不拷贝：guest 内核 pin → GPA runs → backend stitch 别名（S8），同一批物理页
+
+> **传统 virtio = guest 拥有、host bounce；本项目 = 设备能在谁的地址空间 DMA，就由谁分配，另一方映射。**
+> 这是 S7"三层翻译"与 S8"只能 guest 内核 pin"的硬件侧根源。全景对比见 `reference/virt-routes.md` §3。
+
 ### 2.2 为什么 backend 只能返回偏移
 
 约束：**backend 不知道 window 在哪。**

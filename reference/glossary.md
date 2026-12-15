@@ -19,11 +19,41 @@
 | **GSP** | **GPU System Processor**，GPU 上的嵌入式处理器。**Turing 及之后都有** | S4/S12 |
 | **GSP-RM** | 把 RM 大部分逻辑搬进 GSP 固件的架构（515 系列起）。**开源外壳 + 闭源固件** | S12 |
 | **UVM** | Unified Virtual Memory，统一虚拟内存。`nvidia-uvm.ko`，**完全开源**（与 RM 相反），独立 ioctl 世界 | S13 |
-| **NVKMS** | NVIDIA Kernel Mode Setting。`/dev/nvidia-modeset`，**不是显示输出**，是 NVIDIA 命名可共享内存的方式 | S2/S9 |
+| **NVKMS** | NVIDIA Kernel Mode Setting，`nvidia-modeset.ko` + `/dev/nvidia-modeset`。NVIDIA 自造的 modesetting 子系统（不用标准 DRM KMS）。**两副面孔**：A 显示配置（桌面）；B **用 fd 命名可共享内存**（alloc/export/import NVKMS memory，图形栈共享 surface 走它）。无头 VM 里需要的是 B。ioctl 自成命名空间：**type 'm'(0x6d)，所有命令多路复用一个号**，参数块首 u32 才是真命令。CUDA 计算路径不开它（S2 strace 实证）；图形 UMD 依赖它且受 initstate 门闩控制 | S2/S9 |
 | **NVML** | NVIDIA Management Library，`libnvidia-ml.so`。`nvidia-smi` 是它的命令行前端 | S2 |
-| **NVENC / NVDEC** | 视频编码 / 解码硬件。用户态接口 `libnvidia-encode.so` / `libnvcuvid.so` | S9 |
+| **NVENC / NVDEC** | 视频编码 / 解码硬件，**独立固定功能引擎，不占 SM**。用户态接口 `libnvidia-encode.so` / `libnvcuvid.so`。零拷贝输入须注册**真实 GPU 指针**（详见下方补充） | S1/S9 |
 | **OFA** | Optical Flow Accelerator，光流加速器。RM class 后缀 `*fa` | S5 |
 | **CE** | Copy Engine，复制引擎。class 如 `TURING_DMA_COPY_A`(0xc5b5)。UVM 迁移用它 | S5/S13 |
+
+### 补充：NVENC / NVDEC（固定功能引擎）
+
+GPU 芯片上除 SM（通用计算核心）外，还有若干**固定功能引擎**：
+
+| 引擎 | 干什么 | 特点 |
+|---|---|---|
+| **NVENC** | 原始帧 → H.264/HEVC/AV1 视频流 | 专用电路，**不占 SM**，快且功耗低 |
+| **NVDEC** | 视频解码 | 同上 |
+| SM | 通用计算/渲染 | 也能软编码，但慢得多 |
+
+典型场景：云游戏（渲染→编码→推流）、视频转码农场、直播、远程桌面。实验机 T4 即云上转码主力卡型。
+用户态入口：Video Codec SDK（`libnvidia-encode.so`）或 FFmpeg 的 `h264_nvenc`。
+
+**"编码需要 GPU 指针"的确切含义**：NVENC 的零拷贝输入要求帧**已在显存**，并把该显存地址注册给编码器：
+
+```c
+NvEncRegisterResource(session, &(NV_ENC_REGISTER_RESOURCE){
+    .resourceType = NV_ENC_INPUT_RESOURCE_TYPE_CUDADEVICEPTR,
+    .bufferToRegister = (CUdeviceptr)frame,   /* 真实 GPU 指针 */
+});
+```
+
+编码器随后直接 DMA 读这块显存，全程不经 CPU。虚拟化含义（S1 约束 B）：
+API 转发路线里帧在 host 拥有的 buffer 中，guest 只有影子标识、填不出这个注册调用 →
+**guest 无法本地做编码管线**（除非拷回帧或再转发编码 API）。ABI 转发路线 guest 持真指针（S9 window），
+guest 里的 FFmpeg 直接可编。且 `libnvidia-encode` 脚下仍是同一套 ioctl ABI → **ABI 转发免费覆盖 NVENC/NVDEC**（窄腰论点实例）。
+
+**本机实测（2026-11-27）**：`nvidia-smi -q` 有独立 Encoder/Decoder 利用率与 Encoder Stats
+（Active Sessions / Average FPS / Average Latency）；`/lib64/libnvidia-encode.so.595.99.02` 在位。
 
 ## 硬件与地址空间
 
@@ -111,5 +141,7 @@
 | `0x4` 是一个意思 | **两套命名空间**：`NVOS54_FLAGS_FINN_SERIALIZED` vs `RMCTRL_FLAGS_PRIVILEGED` | S12 |
 | GSP 是 Ampere+ 才有 | **Turing 及之后都有**（本机 T4 实测活跃） | S12 |
 | `libvulkan_nvidia.so` | **不存在**，真实 ICD 是 `libGLX_nvidia.so.0` | S2 |
+| libcuda 与 libcudart 是一个东西 | **两层**：libcuda = Driver API（`cu*`，随驱动发布，唯一 ioctl 出口）；libcudart = Runtime API（`cuda*`，随 Toolkit 发布，默认静态链接，运行时 dlopen+dlsym 找 libcuda） | S2 |
+| nvidia-smi 的 CUDA Version = 已装 Toolkit | **= 驱动最高支持的 CUDA 版本**；Toolkit 版本看 `nvcc --version`。两者来源独立（本机实测：libcuda.so.595.99.02 vs libcudart.so.13.2.86） | S2 |
 | `NV_REG_STR_RM_DISABLE_GSP_FW` | **不存在**，真键名 `EnableGpuFirmware` | S12 |
 | osdesc 与 managed memory 都是共享内存所以都有问题 | **osdesc 用 FOLL_LONGTERM 禁止迁移；managed 要求迁移 → 需求互斥** | S14 |

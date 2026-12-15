@@ -41,6 +41,8 @@ CPU 与 GPU 之间没有"函数调用"通道。GPU 有自己的指令流、自�
 
 提交路径上常被并列提起的四个名字，其实分属两类：
 
+> **架构图**：[`assets/s11-submission-map.md`](../../assets/s11-submission-map.md) —— 对象层级图 + 提交数据流图（mermaid），把 GPFIFO/channel/USERD/doorbell/pushbuffer 一次看清。
+
 | 名字 | 内存还是寄存器 | 谁分配 | 谁写 | 用什么地址寻址 |
 |---|---|---|---|---|
 | **pushbuffer** | 内存 | 客户端 | CPU（UMD） | **GPU VA** |

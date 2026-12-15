@@ -3,6 +3,7 @@
 > **Part II — 开源驱动与 RM 对象模型** · 约 2h · Tier 1 实验（裸机，已验证可跑）
 > 承接 S3 残留问题：*`hClass` 是个 ABI 常量，但谁在解释它？这套对象模型的实现在开源部分里吗？*
 > **本讲自包含**：所需事实与代码全部写在这里。出处以 `文件:行` 标注（ogkm = `NVIDIA/open-gpu-kernel-modules`）。
+> **没有 GPU 驱动背景？** 先读 [`reference/gpu-driver-primer.md`](../../reference/gpu-driver-primer.md)（RM=资源文件系统、escape=私有子命令号、NVOC=生成的方法表）。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---
