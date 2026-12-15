@@ -43,7 +43,7 @@ if [ -f /opt/rh/gcc-toolset-12/enable ]; then
     source /opt/rh/gcc-toolset-12/enable
     echo "启用 gcc-toolset-12"
 fi
-gcc --version | head -1
+gcc --version | sed -n '1p'
 
 # ── 2. 内核源码 ───────────────────────────────────────────────────
 echo

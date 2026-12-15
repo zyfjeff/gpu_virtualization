@@ -32,7 +32,7 @@ fi
 echo "=== ogkm: $OGKM ==="
 git -C "$OGKM" log --oneline -1 2>/dev/null || true
 git -C "$OGKM" describe --tags 2>/dev/null || true
-cat "$OGKM/version.mk" 2>/dev/null | head -4
+cat "$OGKM/version.mk" 2>/dev/null | sed -n '1,4p'
 
 echo
 echo "=== ① 体量：kernel-open vs src ==="
@@ -49,7 +49,7 @@ if [ -f "$RL" ]; then
     ls -l "$RL" | awk '{print "字节数:", $5}'
     printf "RS_ENTRY 数: "; grep -c "RS_ENTRY" "$RL" || true
     echo "--- 前 3 条 RS_ENTRY ---"
-    grep -m3 -A2 "RS_ENTRY(" "$RL" | head -12
+    grep -m3 -A2 "RS_ENTRY(" "$RL" | sed -n '1,12p'
 else
     echo "未找到 $RL"
 fi
@@ -58,7 +58,7 @@ echo
 echo "=== ③ NVOC 生成表（control flags 数据源）==="
 printf "g_*_nvoc.c 个数: "; ls "$OGKM"/src/nvidia/generated/g_*_nvoc.c 2>/dev/null | wc -l
 echo "--- 一条 exported method 实例（看 flags/methodId/paramSize）---"
-grep -m1 -B2 -A4 'methodId=\*/' "$OGKM"/src/nvidia/generated/g_subdevice_nvoc.c 2>/dev/null | head -10
+grep -m1 -B2 -A4 'methodId=\*/' "$OGKM"/src/nvidia/generated/g_subdevice_nvoc.c 2>/dev/null | sed -n '1,10p'
 
 echo
 echo "=== ④ UVM 是否完全开源 ==="
@@ -66,7 +66,7 @@ UVM="$OGKM/kernel-open/nvidia-uvm"
 if [ -d "$UVM" ]; then
     printf "文件数: "; ls "$UVM" | wc -l
     echo "--- 架构相关代码（MMU/fault buffer/CE）是否在 ---"
-    ls "$UVM" | grep -iE "mmu|fault|ce_|hmm|migration" | head -8
+    ls "$UVM" | grep -iE "mmu|fault|ce_|hmm|migration" | sed -n '1,8p'
 else
     echo "未找到 $UVM"
 fi
@@ -79,11 +79,11 @@ echo "对照: ogkm 580.126.20 时为 5691 行"
 RPC="$OGKM/src/nvidia/src/kernel/vgpu/rpc.c"
 [ -f "$RPC" ] && { printf "rpc.c（注意在 vgpu/ 下）: "; wc -l < "$RPC"; }
 echo "--- RPC_QUEUE_COUNT ---"
-grep -rn "RPC_QUEUE_COUNT\|RPC_TASK_RM_QUEUE_IDX" "$OGKM/src/nvidia/inc/kernel/gpu/gsp/" 2>/dev/null | head -4
+grep -rn "RPC_QUEUE_COUNT\|RPC_TASK_RM_QUEUE_IDX" "$OGKM/src/nvidia/inc/kernel/gpu/gsp/" 2>/dev/null | sed -n '1,4p'
 
 echo
 echo "=== ⑥ gsp_*.bin 在仓库里吗？（应不在）==="
-find "$OGKM" -name "gsp_*.bin" -o -name "ucodes_*.bin" 2>/dev/null | head -3
+find "$OGKM" -name "gsp_*.bin" -o -name "ucodes_*.bin" 2>/dev/null | sed -n '1,3p'
 echo "(空 = 不在仓库，固件随驱动二进制发布，HOST ONLY)"
 echo "--- 本机 host 上的固件 ---"
 ls /lib/firmware/nvidia/*/gsp_*.bin 2>/dev/null | head -3 || echo "(未找到，路径可能不同)"
@@ -96,10 +96,10 @@ for f in src/nvidia/inc/kernel/rmapi/control.h \
 done
 echo "--- RMCTRL_FLAGS_KERNEL_PRIVILEGED 的值（应为 0）---"
 grep -n "RMCTRL_FLAGS_KERNEL_PRIVILEGED\|RMCTRL_FLAGS_NON_PRIVILEGED" \
-    "$OGKM/src/nvidia/inc/kernel/rmapi/control.h" 2>/dev/null | head -4
+    "$OGKM/src/nvidia/inc/kernel/rmapi/control.h" 2>/dev/null | sed -n '1,4p'
 echo "--- RS_FLAGS_NONE 的值（应为 0）---"
 grep -n "RS_FLAGS_NONE\|RS_FLAGS_ALLOC_NON_PRIVILEGED" \
-    "$OGKM/src/nvidia/src/kernel/rmapi/resource_desc_flags.h" 2>/dev/null | head -4
+    "$OGKM/src/nvidia/src/kernel/rmapi/resource_desc_flags.h" 2>/dev/null | sed -n '1,4p'
 echo "判读: 两个 0 意味着 **flags==0 是最特权，不是最宽松**（S15）"
 
 echo

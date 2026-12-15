@@ -66,7 +66,7 @@ echo "剩余 ELF32: $left"
 
 echo
 echo "--- 补 soname 软链（ldconfig 已知的）---"
-VER=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1)
+VER=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | sed -n '1p')
 n=0
 for f in "$S"/*.so."$VER"; do
     [ -e "$f" ] || continue

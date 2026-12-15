@@ -52,7 +52,7 @@ grep -o 'ioctl([0-9]*, [A-Z_0-9]*' "$WORK/trace.a1000" 2>/dev/null \
 
 echo
 echo "=== 原始 strace 计数汇总（N=1000, A 组）==="
-cat "$WORK/count.a1000" 2>/dev/null | head -12
+cat "$WORK/count.a1000" 2>/dev/null | sed -n '1,12p'
 
 echo
 echo "WORK=$WORK （保留原始 trace 供走读）"

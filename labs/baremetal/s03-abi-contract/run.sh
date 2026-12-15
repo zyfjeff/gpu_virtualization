@@ -54,18 +54,18 @@ strace -f -e trace=ioctl -o "$WORK/st.txt" "$WORK/prog" $ARGS >/dev/null 2>&1
 printf "总 ioctl:  "; grep -c 'ioctl(' "$WORK/st.txt" || true
 printf "type='F':  "; grep -c '0x46' "$WORK/st.txt" || true
 echo "非 'F' 的分布（应全部 type=0）:"
-grep -o '_IOC([^)]*)' "$WORK/st.txt" | grep -v '0x46' | sort | uniq -c | sort -rn | head -8
+grep -o '_IOC([^)]*)' "$WORK/st.txt" | grep -v '0x46' | sort | uniq -c | sort -rn | sed -n '1,8p'
 printf "sniffer 记录条数: "; tail -2 "$LOG" | grep -o '共 [0-9]* 条' || true
 
 echo
 echo "=== ② ret=0 但 status≠0（双层结果）==="
 CNT=$(grep -c '两者独立' "$LOG" || true)
 echo "实例数: $CNT"
-grep -B3 '两者独立' "$LOG" | head -12 || echo "(本次运行未出现；见 expected.md 说明)"
+grep -B3 '两者独立' "$LOG" | sed -n '1,12p' || echo "(本次运行未出现；见 expected.md 说明)"
 
 echo
 echo "=== ③ handle 由调用者选定 + 对象树 ==="
-grep 'NVOS64 RM_ALLOC' "$LOG" | head -5
+grep 'NVOS64 RM_ALLOC' "$LOG" | sed -n '1,5p'
 echo "--- ROOT_CLASSES (hClass=0x0000/0x0001/0x0041) 出现次数 ---"
 grep -o 'hClass=0x00\(00\|01\|41\)\b' "$LOG" | sort | uniq -c || true
 
@@ -75,7 +75,7 @@ printf "次数: "; grep -c '需按 hClass 查 size' "$LOG" || true
 
 echo
 echo "=== ⑤ hClass 分布 ==="
-grep -o 'hClass=0x[0-9a-f]*' "$LOG" | sort | uniq -c | sort -rn | head -14
+grep -o 'hClass=0x[0-9a-f]*' "$LOG" | sort | uniq -c | sort -rn | sed -n '1,14p'
 
 echo
 echo "=== ⑥ 参数块内嵌 fd ==="

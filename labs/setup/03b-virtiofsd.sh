@@ -38,9 +38,9 @@ if [ -x "$BIN" ]; then
     install -m 755 "$BIN" /usr/local/bin/virtiofsd
     echo "OK: /usr/local/bin/virtiofsd"
     ls -lh /usr/local/bin/virtiofsd
-    /usr/local/bin/virtiofsd --version 2>&1 | head -2
+    /usr/local/bin/virtiofsd --version 2>&1 | sed -n '1,2p'
     echo "--- 确认支持 Rust 版参数 ---"
-    /usr/local/bin/virtiofsd --help 2>&1 | grep -E "socket-path|shared-dir|sandbox|cache" | head -6
+    /usr/local/bin/virtiofsd --help 2>&1 | grep -E "socket-path|shared-dir|sandbox|cache" | sed -n '1,6p'
 else
     echo "FAIL: 未产出 $BIN"; exit 1
 fi

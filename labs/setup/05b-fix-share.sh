@@ -29,7 +29,7 @@ exec > >(tee -a "$LOG") 2>&1
 echo "=== 步骤 5b：补齐 share ===  $(date -Is)"
 [ -d "$SHARE/lib" ] || { echo "FAIL: $SHARE/lib 不存在（先跑 05）"; exit 1; }
 
-VER=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1)
+VER=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | sed -n '1p')
 echo "驱动版本: $VER"
 
 # ── 1. soname 软链 ────────────────────────────────────────────────

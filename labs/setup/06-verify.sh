@@ -159,7 +159,7 @@ if mount -o loop "$IMG" "$MNT2" 2>/dev/null; then
 fi
 if echo "$GLOG" | grep -q "Tesla T4"; then
     echo "PASS: guest 里 nvidia-smi 认出了 Tesla T4"
-    echo "$GLOG" | grep -E "NVIDIA-SMI|Tesla T4|nvidia-smi exit|insmod exit" | head -6
+    echo "$GLOG" | grep -E "NVIDIA-SMI|Tesla T4|nvidia-smi exit|insmod exit" | sed -n '1,6p'
     echo "--- backend 消息统计 ---"
     grep -aE "served [0-9]+ message" "$LOGS/$TAG.backend.log" | tail -1
     echo "--- allowlist 拒绝（S15 的活体证据）---"

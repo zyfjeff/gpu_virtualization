@@ -40,7 +40,7 @@ nvcc -O2 -o "$WORK/probe" "$WORK/probe.cu"
 
 echo
 echo "=== ① ldd：动态依赖里有 GPU 库吗？ ==="
-ldd "$WORK/probe" 2>&1 | head -12
+ldd "$WORK/probe" 2>&1 | sed -n '1,12p'
 echo "---  grep cuda|nvidia ---"
 ldd "$WORK/probe" 2>&1 | grep -iE "cuda|nvidia" || echo "(无匹配 —— 这是预期：cudart 静态链接)"
 
@@ -60,14 +60,14 @@ find /usr /lib /lib64 /opt -name "libvulkan_nvidia*" 2>/dev/null | head -3 || tr
 echo
 echo "=== ④ 真实 Vulkan ICD ==="
 for d in /etc/vulkan/icd.d /usr/share/vulkan/icd.d; do
-    [ -d "$d" ] && { echo "--- $d ---"; ls "$d"; cat "$d"/nvidia_icd.json 2>/dev/null; }
+    [ -d "$d" ] && { echo "--- $d ---"; ls "$d"; cat "$d"/nvidia_icd.json 2>/dev/null || true; }
 done
 
 echo
 echo "=== ⑤ BAR vs 显存（BDF=$BDF）==="
-lspci -v -s "$BDF" 2>/dev/null | grep -E "controller|Region|Memory at|I/O ports" | head -8
+lspci -v -s "$BDF" 2>/dev/null | grep -E "controller|Region|Memory at|I/O ports" | sed -n '1,8p'
 echo "--- 物理显存 ---"
-nvidia-smi --query-gpu=memory.total --format=csv,noheader 2>/dev/null | head -2
+nvidia-smi -i 0 --query-gpu=memory.total --format=csv,noheader 2>/dev/null
 echo "判读: BAR1(Region 1) 应远小于显存；应看到 Region 0/1/3 而**没有 Region 2**"
 
 echo

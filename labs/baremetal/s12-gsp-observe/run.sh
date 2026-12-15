@@ -19,22 +19,22 @@ echo "判读: **Turing T4 上应报出版本** → 纠正'GSP 是 Ampere+ 才有
 
 echo
 echo "=== ② 模块类型 ==="
-cat /proc/driver/nvidia/version 2>/dev/null | head -2
+cat /proc/driver/nvidia/version 2>/dev/null | sed -n '1,2p'
 echo "判读: 含 'Open Kernel Module' → 开源外壳 + 闭源固件"
 
 echo
 echo "=== ③ host 固件文件 ==="
-VER=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | head -1)
+VER=$(nvidia-smi --query-gpu=driver_version --format=csv,noheader 2>/dev/null | sed -n '1p')
 echo "驱动版本: $VER"
 ls -lh /lib/firmware/nvidia/"$VER"/ 2>/dev/null | head -8 || echo "(路径不同，试 find)"
 echo "--- 本机卡架构对应的固件 ---"
-nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -2
+nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | sed -n '1,2p'
 echo "判读: Tesla T4 = TU104 → 用 **gsp_tu10x.bin**；gsp_ga10x 是 Ampere，装了但不用"
 
 echo
 echo "=== ④ ogkm 里有固件吗（应没有）==="
 if [ -d "$OGKM" ]; then
-    find "$OGKM" -name "gsp_*.bin" -o -name "ucodes_*.bin" 2>/dev/null | head -3
+    find "$OGKM" -name "gsp_*.bin" -o -name "ucodes_*.bin" 2>/dev/null | sed -n '1,3p'
     echo "(空 = 不在仓库，随驱动二进制发布，HOST ONLY)"
 else
     echo "(ogkm 未克隆: $OGKM)"
@@ -55,7 +55,7 @@ echo
 echo "=== ⑥ RPC_QUEUE_COUNT ==="
 if [ -d "$OGKM" ]; then
     grep -rn "RPC_QUEUE_COUNT\|RPC_TASK_RM_QUEUE_IDX" \
-        "$OGKM/src/nvidia/inc/kernel/gpu/gsp/message_queue.h" 2>/dev/null | head -4
+        "$OGKM/src/nvidia/inc/kernel/gpu/gsp/message_queue.h" 2>/dev/null | sed -n '1,4p'
     echo "判读: 应为 1 —— 只有一条队列"
 fi
 
@@ -66,7 +66,7 @@ grep -i "EnableGpuFirmware\|EnableGsp" /proc/driver/nvidia/params 2>/dev/null | 
 if [ -d "$OGKM" ]; then
     echo "--- 源码里的真键名 ---"
     grep -rn "NV_REG_STR_ENABLE_GPU_FIRMWARE\b" \
-        "$OGKM/kernel-open/common/inc/nv-firmware-registry.h" 2>/dev/null | head -3
+        "$OGKM/kernel-open/common/inc/nv-firmware-registry.h" 2>/dev/null | sed -n '1,3p'
     echo "判读: **没有 NV_REG_STR_RM_DISABLE_GSP_FW 这个键**（网上流传的是错的）"
 fi
 
