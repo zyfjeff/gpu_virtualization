@@ -21,7 +21,7 @@
 - **实验 T1**：`labs/baremetal/s01-ioctl-count/` — **实测 ioctl 恒为 537（N=1,10,100,1000）**，B 组含 per-iteration memcpy 也是 537。解码出 RM_CONTROL 250 次 / RM_ALLOC 126 次占 70%，type=`0x46`=`'F'`，size 与结构体逐字节吻合
 - **残留**：那 537 个 ioctl 构成的"内核 ABI"到底是什么？→ **S2**
 - **延伸阅读**：[`reference/virt-routes.md`](reference/virt-routes.md) —— 路线全景（含 kayfabe 控制面模拟路线）+ CUDA API remoting 深潜（拦截点本机实测）；[`assets/s1-routes-map.md`](assets/s1-routes-map.md) —— 层次×路线总览图
-- **拓展节（§5，第二遍深化）**：**从成本论证到知识论论证**。换轴到"解码 → 解析引用 → 重放"三步；机制根因是**网卡描述符自包含 vs GPU 命令流上下文相关**；反直觉事实 —— GPU 每次抢占都在保存/恢复引擎状态，所以热迁移难**在契约不在能力**（per-arch、随版本变、两端须同构）；与"不能照搬 virtio-net"**同一根因**，并解释 S16 的存在。字节级出处、论据边界（SUBROUTINE 硬件有但驱动未用）与读码陷阱（PBDMA_PB_HEADER 是解码态非原始 word）见 code-reading §8
+- **拓展节（§5，第二遍深化）**：**从成本论证到知识论论证**。换轴到"解码 → 解析引用 → 重放"三步；机制根因是**网卡描述符自包含 vs GPU 命令流上下文相关**；反直觉事实 —— GPU 每次抢占都在保存/恢复引擎状态，所以热迁移难**在契约不在能力**（per-arch、随版本变、两端须同构）；与"不能照搬 virtio-net"**同一根因**，并解释 S16 的存在
 
 ---
 

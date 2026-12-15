@@ -18,7 +18,7 @@ cd labs/baremetal/s04-ogkm-anatomy
 ./run.sh /root/gpu-virt-lab/open-gpu-kernel-modules
 ```
 
-## 预期输出（2026-11-26 实测，ogkm @ tag 595.99.02，commit e394a40）
+## 预期输出（实测，ogkm @ tag 595.99.02，commit e394a40）
 
 ```
 === ogkm ===

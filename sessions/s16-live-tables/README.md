@@ -131,7 +131,7 @@ if !sel.exact {
 
 各表的 `select(v)` 在 `gen/src/{rmctrl,rmallow,uvm,osdesc,vidmem}/mod.rs`，`PROFILES` 按升序存放，`select` 用 `.iter().rev().find(|p| p.version <= v)` 取**最近的老表**。
 
-> **精确化注记（2026-12-15 源码核查）**：上面 `if !sel.exact` 的注释描述的是*意图*；
+> **精确化注记（源码核查）**：上面 `if !sel.exact` 的注释描述的是*意图*；
 > 在 `mod.rs`（函数 `set_host_driver_version`，约 520 起）里 `!exact` 分支**只打 warn**，
 > **真正的拒绝执行在 `device/src/nvidia/nested.rs:293-302`**（`!exact && in_any_table` → `NV_ERR_NOT_SUPPORTED`）。
 > 即"老表没描述的 control 拒绝而非转发"的落点在 nested 转发路径，不在选表处。逻辑与讲义一致，位置需分清。
@@ -197,7 +197,7 @@ cd /root/gpu-virt-lab/virtio-nvgpu/gen
 
 **这是把 S6 的"表间对比"升级为"表 vs 真值"对比。**
 
-> **实测结果（2026-12-15，python3.11 跑 rmallow_extract.py @ 595.99.02 ogkm）**：
+> **实测结果（python3.11 跑 rmallow_extract.py @ 595.99.02 ogkm）**：
 > 生成表 927 行，209 classes（147 allowed / 61 refused / 1 not compiled）。与 v595_71_05.rs 规范化对比：
 > - **AllowClass（alloc sizeof）：完全一致** ✓ —— S6"退化表恰好正确"**对 alloc_sizes 成立**
 > - **AllowCtrl（control 参数尺寸）：2 处真实漂移**：

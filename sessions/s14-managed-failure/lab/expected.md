@@ -18,7 +18,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 MIB=256 ./run.sh
 ```
 
-### 实测输出（2026-11-26，Tesla T4 / 595.99.02 / CUDA 13.2）
+### 实测输出（Tesla T4 / 595.99.02 / CUDA 13.2）
 
 ```
 managed buffer: 16 MiB (4194304 floats)
@@ -98,7 +98,7 @@ managed buffer: 64 MiB (16777216 floats)
 | 编译失败 | CUDA 13 对 sm_75 支持 | 加 `-arch=sm_75` |
 | VM 里步骤 2 也 FAIL | 不是 managed 的问题，是更基础的映射问题 | 先跑 S9 的 draw probe |
 
-## ⚠️ T2 实测结果与文档描述**不同**（2026-11-26）
+## ⚠️ T2 实测结果与文档描述**不同**
 
 在 guest 里跑 `managed.cu`，**第一步就失败**：
 ```

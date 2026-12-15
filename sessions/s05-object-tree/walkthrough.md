@@ -3,7 +3,7 @@
 > 承接反馈："课程缺一个从 open 到完成小功能的完整例子。"本文就是。
 > 代码：[`rm_hello.c`](../../labs/baremetal/s05-object-tree/rm_hello.c)（不依赖 CUDA，直接 ioctl）。
 > 运行：`cc -O2 -o rm_hello rm_hello.c && ./rm_hello`（需 root 或 GPU 设备访问权限）。
-> **2026-11-28 在 Tesla T4 / 595.99.02 真机调通，exit=0。**
+> **在 Tesla T4 / 595.99.02 真机调通，exit=0。**
 
 ---
 
@@ -76,7 +76,7 @@ FREE client -> status=0x0（device/subdevice/显存连带回收）
 **修正一处讲义表述**：S5 §2.3 "handle 由调用者选定"对**普通对象**成立，对 **client 根**不成立（RM 赋值）。
 `0xc1d0xxxx` 模式是 RM 的 client handle 分配器输出。已在 S5 §2.3 加注。
 
-## 5. 延伸练习（已真机做完，2026-11-28）
+## 5. 延伸练习（已真机做完）
 
 代码：`rm_ex1.c`（级联边界）、`rm_ex2.c`（权限变量隔离）、`rm_ex3.c`（RM_CONTROL）。
 
@@ -89,7 +89,7 @@ FREE client -> status=0x0（device/subdevice/显存连带回收）
 | C0：对原显存再 MAP | **0x57** | **显存确实被连带回收** ✓ |
 | C：FREE 已死的显存 | **status=0** | **RM_FREE 幂等**：0 表示"调用后它不存在"，不表示"它曾存在" |
 
-**twist（交互版新增，2026-11-29）：free 之后读那个 mmap 指针会怎样？**
+**twist（交互版新增）：free 之后读那个 mmap 指针会怎样？**
 
 **free 之后读那个 mmap 指针：读到 `0x0`，不崩**（原写入 `0xdead0000`）。直觉会预测段错误，实际不会。机制两段：
 
@@ -117,7 +117,7 @@ FREE client -> status=0x0（device/subdevice/显存连带回收）
 不是 device alloc 的前提。**两个动作必须分开加才能定位权限来源** —— 一起加会误归因于注册。
 另：重复使用已存在的 handle 报 **0x19 INSERT_DUPLICATE_NAME**。
 
-**交互版加试（2026-12-14）：权限精确到哪张卡？** 只 open `/dev/nvidia1`：
+**交互版加试：权限精确到哪张卡？** 只 open `/dev/nvidia1`：
 
 | 操作 | 预测 | 实测 |
 |---|---|---|
@@ -140,7 +140,7 @@ driver : 595.99.02
 再对 client 发 **subdevice 前缀**的命令（cmd=0x2080182a）：`ioctl=0 但 status=0x56`——
 **亲手复现 S3 的双层结果**（S3 是被动抓到，这里是主动触发）。
 
-**交互版加试（2026-12-14）：CONTROL 的 paramsSize 矩阵**（GET_BUILD_VERSION）：
+**交互版加试：CONTROL 的 paramsSize 矩阵**（GET_BUILD_VERSION）：
 
 | paramsSize | status | 版本写回 |
 |---|---|---|
@@ -155,7 +155,7 @@ driver : 595.99.02
 RM 靠内部类型信息，代理靠外部提取表（S4 C probe → S6 静态/活表）。
 **复刻尺寸知识，不复刻逻辑**——S6 的核心问题。
 
-**交互版 ①（2026-12-14）：用户自选 FB_GET_INFO_V2（cmd=0x20801303，subdevice 级）**
+**交互版 ①：用户自选 FB_GET_INFO_V2（cmd=0x20801303，subdevice 级）**
 
 用户填 NVOS54：hObject=subdevice（从 0x2080 前缀判断 ✓）、paramsSize=1028 ✓、
 fbInfoListSize=1、index=5（BAR1_SIZE）。预测"16G"被否证：

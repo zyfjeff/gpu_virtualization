@@ -207,7 +207,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 ./run.sh
 ```
 
-### 4.1 实测结果（2026-11-26，Tesla T4 / 595.99.02 / CUDA 13.2）
+### 4.1 实测结果（Tesla T4 / 595.99.02 / CUDA 13.2）
 
 **① type 过滤：537 条 ioctl 里 445 条是 RM 的（type='F'）**
 

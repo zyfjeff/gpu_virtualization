@@ -76,7 +76,7 @@ BACKEND_ARGS="--caps graphics,compute,video,utility" \
 | 读回不一致 | **这正是 S14 的症状** | 区分：osdesc 是 pin 住不迁移，应一致；若不一致查段表是否覆盖完整 |
 | `CUDA_ERROR_UNKNOWN` | **caps 缺 compute** | 先查 caps（rig README 专门警告） |
 
-## ✅ T2 实测结果（2026-11-26，已真跑通过）
+## ✅ T2 实测结果（已真跑通过）
 
 环境：3× Tesla T4 / 595.99.02 / guest Linux 7.2.0 / nesbox v0.3.1（含 TSC CPUID 补丁）/
 backend 为**原始未修改代码**。

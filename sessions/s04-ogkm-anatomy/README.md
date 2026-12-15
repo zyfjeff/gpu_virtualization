@@ -170,7 +170,7 @@ cd labs/baremetal/s04-ogkm-anatomy
 # 若未克隆：脚本会提示 git clone --depth 1 --branch 595.99.02 ...
 ```
 
-### 4.1 实测结果（2026-11-26，ogkm @ tag 595.99.02）
+### 4.1 实测结果（ogkm @ tag 595.99.02）
 
 | 探测项 | 实测值 | 印证 |
 |---|---|---|

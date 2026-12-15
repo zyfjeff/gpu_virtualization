@@ -83,7 +83,7 @@ BACKEND_ARGS="--caps graphics,video,utility" ./scripts/rig/rig.sh probe rig-prob
 | strace 看不到 UVM ioctl | 程序没真用 UVM | 确认用了 `cudaMallocManaged` 或 UVM API |
 | sniffer 无 UVM 记录 | **预期** —— 它只解码 type 'F' | 用 strace |
 
-## ✅ T2 实测结果（2026-11-26，已真跑）
+## ✅ T2 实测结果（已真跑）
 
 ```
 PASS   UVM_INITIALIZE                               rc=0 rmStatus=0x0
@@ -108,7 +108,7 @@ uvmprobe: 1 failed
 
 **唯一失败**："a control descriptor is carried through"，errno 9 (EBADF)。
 
-### 已定位真因（2026-11-26）：**backend 正确拒绝，探针期望过宽**
+### 已定位真因：**backend 正确拒绝，探针期望过宽**
 
 backend 日志：
 ```
@@ -147,7 +147,7 @@ if let Some(at) = slot.handle {
 
 backend 侧：`GET_SYS_FILES: 68 UVM command(s), 7 carrying a descriptor`。
 
-## ✅ CUDA 端到端实测（2026-11-26，10/10 PASS）
+## ✅ CUDA 端到端实测（10/10 PASS）
 
 `cudaprobe`（`cudaprobe.dyn.c` 动态编译）在 guest 里 **10/10 全 PASS**：
 

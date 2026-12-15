@@ -12,7 +12,7 @@ cd labs/baremetal/s06-abi-drift
 
 只需 python3。可在 workstation 或 GPU 主机跑（表是 checked-in 的）。
 
-## 预期输出（2026-11-26 实测）
+## 预期输出（实测）
 
 ```
 === A. guest fallback 表 ===

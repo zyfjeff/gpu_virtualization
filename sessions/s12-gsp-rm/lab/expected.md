@@ -9,7 +9,7 @@ cd labs/baremetal/s12-gsp-observe
 OGKM=/path/to/ogkm ./run.sh    # 自定义 ogkm 路径
 ```
 
-## 预期输出（2026-11-26 实测，2× Tesla T4 / 595.99.02）
+## 预期输出（实测，2× Tesla T4 / 595.99.02）
 
 ```
 === ① GSP Firmware Version ===

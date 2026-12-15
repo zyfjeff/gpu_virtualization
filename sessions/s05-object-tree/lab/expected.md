@@ -14,7 +14,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 REPO=/path/to/virtio-nvgpu ./run.sh    # 自定义仓库路径
 ```
 
-## 预期输出（2026-11-26 实测，2× Tesla T4 / 595.99.02）
+## 预期输出（实测，2× Tesla T4 / 595.99.02）
 
 ```
 === ② hClass → 符号名 ===

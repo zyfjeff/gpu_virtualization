@@ -181,7 +181,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 # 看 ⑥ 参数块内嵌 fd，以及 ③ 里的 pAllocParms 指针值
 ```
 
-**实测（2026-11-26，T4 / 595.99.02）**：
+**实测（T4 / 595.99.02）**：
 
 ```
 NV_ESC_REGISTER_FD: **ctl_fd=8** (offset 0)
@@ -195,7 +195,7 @@ NVOS64 RM_ALLOC: ... pAllocParms=0x7ffde2376840 ...   ← guest 进程栈地址
 
 **延伸（学生自己做）**：在裸机上写个程序，`open("/dev/nvidiactl")` 后故意把 `REGISTER_FD` 的 `ctl_fd` 改成一个**存在但无关**的 fd（如 `open("/dev/null")` 的返回值），观察 RM 是否报错。**若不报错，就实证了"fd 最安静"。**
 
-> ⚠️ **实测注记（2026-12-14）**：上面这个延伸实验的前提**不成立于 REGISTER_FD**——它管得极严，
+> ⚠️ **实测注记**：上面这个延伸实验的前提**不成立于 REGISTER_FD**——它管得极严，
 > 传 `/dev/null` 和 `/dev/nvidia1` **都报 EINVAL**，只有真控制 fd 才过。三重检查：
 > ① `nv_get_file_private`（nv.c:4342）校验 **major==195** + minor 合法（/dev/null major=1 挂）；
 > ② `nv_verify_nvfp_control_or_put`（escape.c:947）**还必须是控制设备**（nvidia1 是卡节点挂）；

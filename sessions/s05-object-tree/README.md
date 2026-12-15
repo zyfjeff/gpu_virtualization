@@ -227,7 +227,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 ./run.sh
 ```
 
-### 4.1 实测结果（2026-11-26，Tesla T4 / 595.99.02）
+### 4.1 实测结果（Tesla T4 / 595.99.02）
 
 **活体抓到的链**（修正 paramsSize 偏移后）：
 
@@ -262,7 +262,7 @@ hObjectNew=0x5c000004 hClass=0x2081 hRoot=0xc1d4592f hParent=0x5c000003
 
 **各 2 次是因为本机有 2 张 T4，CUDA 两张都初始化。** 记录里那条链（`0x41 → 0x80 → 0x2080 → 0xc461`，终点是第一次成功 `MAP_MEMORY`）在本机**完整复现**。
 
-> ⚠️ **复测修正（2026-11-28，3 张 T4 全可见）**：上面"各 2 次因为 2 张卡"的解释**对 0x41 不成立**。
+> ⚠️ **复测修正（3 张 T4 全可见）**：上面"各 2 次因为 2 张卡"的解释**对 0x41 不成立**。
 > 实测计数：`0x0041: 2`，`0x0080/0x2080/0xc461: 3`。
 > **client 是进程/context 的身份根，数量与 GPU 数无关**（2 卡时代 client 恰也是 2，纯属巧合）。
 > 进一步实测：`CUDA_VISIBLE_DEVICES=0` 时 `cudaGetDeviceCount=1`，但 RM 层 device/subdevice/usermode

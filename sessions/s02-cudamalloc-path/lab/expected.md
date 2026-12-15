@@ -14,7 +14,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 ./run.sh C1:00.0      # 换另一张 T4
 ```
 
-## 预期输出（2026-11-26 实测，Tesla T4 / 595.99.02 / CUDA 13.2）
+## 预期输出（实测，Tesla T4 / 595.99.02 / CUDA 13.2）
 
 ```
 === 编译一个最小 CUDA 程序 ===

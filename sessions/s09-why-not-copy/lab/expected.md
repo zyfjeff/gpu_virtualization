@@ -9,7 +9,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 MIB=512 ./run.sh
 ```
 
-### 实测输出（2026-11-26，Tesla T4）
+### 实测输出（Tesla T4）
 
 ```
 buffer = 256 MiB, iters = 20
@@ -83,7 +83,7 @@ BACKEND_ARGS="--caps graphics,compute,video,utility" \
 2. 多 GPU（本机 3 卡）跑 UVM，观察"每 UVM file 一个 slot"的多 GPU 限制
 3. 缺 `libdrm.so.2` 时观察 **Vulkan 静默报无 surface 支持**（rig README 的坑）
 
-## ✅ T2 实测：draw 探针通过，像素数字精确命中（2026-11-26）
+## ✅ T2 实测：draw 探针通过，像素数字精确命中
 
 ```
 GUEST: device = Tesla T4 (type 2, driver 595.396.128)

@@ -117,7 +117,7 @@ BACKEND_ARGS="--caps graphics,compute,video,utility" \
 
 ---
 
-## T2 环境实测状态（2026-11-26）
+## T2 环境实测状态
 
 ### ✅ 已跑通的部分
 
@@ -146,7 +146,7 @@ BACKEND_ARGS="--caps graphics,compute,video,utility" \
 | 7 | `stage-guest.sh` 失败 | **脚本路径 bug**：它在 `scripts/rig/image/` 找 `guest-nvidia-env.sh`，但该文件在 `scripts/rig/guest/` | 手工 stage（脚本内已有回退分支） |
 | 8 | 按 README 用 `--no-default-features` 构建 nesbox **编译失败** | **文档相对 v0.3.1 已过时**：`error[E0432] unresolved imports virtio_devices::GpuDevice / GpuSnapshot / CommandKindCounts / GPU_COMMAND_NAMES / PhaseSnapshot`。该版本 GPU 设备模型在**默认 features** 里 | **用默认 features 构建**（因此 virglrenderer ≥1.3.0 是必需的）。已记进 `03-vmm-nesbox.sh` 注释 |
 
-### ✅ T2 已跑通（2026-11-26，原始未修改的 virtio-nvgpu 代码）
+### ✅ T2 已跑通（原始未修改的 virtio-nvgpu 代码）
 
 **端到端冒烟成功**：guest 里 `nvidia-smi` **exit=0**，列出 **3 张 Tesla T4**（`3D:00.0` / `41:00.0` / `C1:00.0`），
 backend **`served 656 message(s): ioctl=582 open=36 close=36 get_proc_files=1 get_sys_files=1`**。

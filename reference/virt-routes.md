@@ -56,7 +56,7 @@ virtio-nvgpu **把控制面转发给 host 真 RM**（所以只需要一张 ABI �
 
 ## 1.1 kayfabe：控制面模拟 + 数据面直通
 
-> **【文档自述】** 来源为 kayfabe 仓库 `README.md` 与 `ARCHITECTURE.md`（v3，2026-09-26 起，2026-10-15 修订），
+> **【文档自述】** 来源为 kayfabe 仓库 `README.md` 与 `ARCHITECTURE.md`（v3），
 > **未本机复验**。项目自述状态为 **RESEARCH**，无安装器/稳定接口，未完成安全审计。
 > 仓库：<https://github.com/reindertpelsma/kayfabe>
 
@@ -243,7 +243,7 @@ rCUDA 在公开对比中总体领先（Prades et al., Cluster 2015；及 2026 �
 | **CUDA graphs** | 把 N 次 launch 录成一张图，**一次 RPC 重放整图** —— remoting 的最强缓解 | 图外的调用；首次录制仍逐调用；指针问题原样 |
 | RDMA / 共享内存通道 | 单次传输延迟（µs 级） | 两侧影子对象管理、API 追新 |
 
-**CUDA graphs 本机实测（2026-11-27，T4 / CUDA 13.2）**：
+**CUDA graphs 本机实测（T4 / CUDA 13.2）**：
 
 | 方案 | 每 kernel 提交成本 | 加速 |
 |---|---|---|
@@ -342,7 +342,7 @@ CUDA 把翻译集中到 `cudaGraphInstantiate` 一次烘焙。
 
 ## 6. 来源
 
-**本机实测（2026-11-27，47.95.243.244，CUDA 13.2 / 595.99.02）**：
+**本机实测（47.95.243.244，CUDA 13.2 / 595.99.02）**：
 `nm`/`ldd`/`nm -D` 于 S1 `cudaloop` 二进制 —— cudart 静态链接、无 libcuda 动态依赖、dlopen/dlsym 解析（§2.2）。
 
 **本地已核实文档**：`/root/code/virtio-nvgpu/docs/gpu-sharing-design-comparison.md`
@@ -350,7 +350,7 @@ CUDA 把翻译集中到 `cudaGraphInstantiate` 一次烘焙。
 
 **kayfabe（§1.1，【文档自述】，未本机复验）**：
 - 仓库 <https://github.com/reindertpelsma/kayfabe> —— `README.md`（状态 RESEARCH、各代 die 覆盖记录、UVM unsupported 清单）
-- `ARCHITECTURE.md`（v3，2026-09-26 起 / 2026-10-15 修订）—— "Control plane: authored, never forwarded"、
+- `ARCHITECTURE.md`（v3）—— "Control plane: authored, never forwarded"、
   "the guest's pushbuffer runs on the real engine unparsed"、"Never a CPU executor"、三类 channel、
   "Mirror, never adopt" 与 PTX walk kernel diff / commit-on-ack、只 trap BAR0 写
 - 设计权威文档为其 `docs/design/THE_ARCHITECTURE_v3.md` 与 `THE_DESIGN.md`（本文未逐篇核对）

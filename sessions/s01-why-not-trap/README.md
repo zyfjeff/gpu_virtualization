@@ -208,7 +208,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 - [`cudaloop.cu`](../../labs/baremetal/s01-ioctl-count/cudaloop.cu) — 分配一次显存，然后启动 N 次 kernel；可选每次迭代做 4 字节 D2H 拷贝
 - [`run.sh`](../../labs/baremetal/s01-ioctl-count/run.sh) — 编译、对多个 N 跑 strace、统计 ioctl、导出命令号分布
 
-### 4.3 实测结果（2026-11-26，Tesla T4 / 595.99.02 / CUDA 13.2）
+### 4.3 实测结果（Tesla T4 / 595.99.02 / CUDA 13.2）
 
 **A 组：每次迭代只启动 kernel，最后拷一次**
 
@@ -268,10 +268,10 @@ strace 不认识 NVIDIA 的 ioctl 名，只打印 `_IOC(...)`。但字段够我�
 ### 4.5 判读要点
 
 - 若你的 ioctl 数**随 N 增长** → 说明该 CUDA 版本/路径每次提交都过内核，本讲论断在该配置下不成立，值得深挖（这本身是好研究题）
-- 537 这个绝对值**依赖驱动版本与 CUDA 版本**，不要当常数背；**不变的是"与 N 无关"这个性质**（2026-11-27 同机复测：总 622 = RM type='F' 528 + UVM ~94，N=1..10000 恒定，性质不变）
+- 537 这个绝对值**依赖驱动版本与 CUDA 版本**，不要当常数背；**不变的是"与 N 无关"这个性质**（同机复测：总 622 = RM type='F' 528 + UVM ~94，N=1..10000 恒定，性质不变）
 - 另有少量 `_IOC(_IOC_NONE, 0, ...)`（type=0）的 ioctl。**它们也是 NVIDIA 的 —— 是 `/dev/nvidia-uvm` 上的 UVM ioctl**。UVM 故意不用 `'F'` 编码（两套编码陷阱见 S13）。解码 RM 时按 type 过滤是对的，但不能把它们当"无关噪声"
 
-> **type=0 的逐号解码证据**（2026-11-27 复测）：追 fd 全生命周期 —— fd 9 先开 sysfs 文件，关闭后同号被 `/dev/nvidia-uvm` 拿走；
+> **type=0 的逐号解码证据**（复测）：追 fd 全生命周期 —— fd 9 先开 sysfs 文件，关闭后同号被 `/dev/nvidia-uvm` 拿走；
 > 95 条 type=0 ioctl 全部落在该 fd、全部返回 0，第一条就是 `_IOC(_IOC_NONE, 0, 0x1, 0x3000)` = **0x30000001 = `UVM_INITIALIZE`**。
 > 对照 ogkm `uvm_ioctl.h`（Linux 下 `UVM_IOCTL_BASE(i)=i`），raw 号全部可命名：
 > `0x17`=CREATE_RANGE_GROUP、`0x1b`=REGISTER_CHANNEL、`0x21`=MAP_EXTERNAL_ALLOCATION、
@@ -283,7 +283,7 @@ strace 不认识 NVIDIA 的 ioctl 名，只打印 `_IOC(...)`。但字段够我�
 ## 5. 拓展｜从成本论证到知识论论证
 
 > **本节是第一遍的深化**，面向已经熟悉 virtio / 描述符环 / EPT 的读者。
-> 只谈机制与原理，**不涉及位域**。想核对字节与出处的人看 [code-reading.md](code-reading.md) §8。
+> 只谈机制与原理，**不涉及位域**。
 >
 > 第一遍的结论是 **O(1) vs O(N)**（成本）。本节要论证一个更强的版本：
 > **其他路线不只是慢，它们要求你拥有一份拿不到的知识。**

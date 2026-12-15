@@ -240,7 +240,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 ./run.sh
 ```
 
-**实测结果（2026-11-26，Tesla T4，256 MiB buffer，20 次迭代）**：
+**实测结果（Tesla T4，256 MiB buffer，20 次迭代）**：
 
 | 路径 | 耗时 | 带宽 |
 |---|---|---|

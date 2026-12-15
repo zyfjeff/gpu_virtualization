@@ -98,7 +98,7 @@ GUEST_ARGS="VRAM_LIMIT_MIB=512" \
 | 超出 N 很多（>100 MiB） | 超出已知局限范围 | 记录并深挖 RM 内部内存 |
 | root 跑 backend 没被拒 | posture 检查失效 | **这是真 bug**，查 `posture.rs` |
 
-## ✅ T2 实测：allowlist 拒绝的活体证据（2026-11-26）
+## ✅ T2 实测：allowlist 拒绝的活体证据
 
 **不需要专门构造特权调用 —— guest 里跑 `nvidia-smi` 就会自然触发。**
 

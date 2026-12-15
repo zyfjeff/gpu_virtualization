@@ -79,7 +79,7 @@ GUEST_ARGS="virtio_gpu_nv.poll_spin_us=300" ... guest-probe-encode.sh
 | `rpc_spin_us` 无差别 | host 应答本就 >10 µs（T4 与 3060 不同） | 加大到 50/100 再测；记录本机实测值 |
 | encode probe 失败 | 缺 compositor / capture layer / `libdrm.so.2` | 见 rig README "The base image"；**缺 libdrm 不报错，Vulkan 静默失败** |
 
-## ✅ T2 实测：fence 唤醒已验证（2026-11-26）
+## ✅ T2 实测：fence 唤醒已验证
 
 `offscreen-draw` 探针（S9 的渲染回归）中包含一项 **fence 等待**，实测：
 

@@ -13,7 +13,7 @@ export PATH=/usr/local/cuda/bin:$PATH
 ./run.sh          # 默认 N=10；N=1000 ./run.sh 可验证 ioctl 数不随 N 变（S1 结论）
 ```
 
-## 预期输出（2026-11-26 实测，Tesla T4 / 595.99.02 / CUDA 13.2）
+## 预期输出（实测，Tesla T4 / 595.99.02 / CUDA 13.2）
 
 ```
 === ① type 过滤 ===

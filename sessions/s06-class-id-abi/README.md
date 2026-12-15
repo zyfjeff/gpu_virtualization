@@ -141,7 +141,7 @@ cd labs/baremetal/s06-abi-drift
 ./diff-tables.py /root/code/virtio-nvgpu
 ```
 
-### 4.1 实测结果（2026-11-26）
+### 4.1 实测结果
 
 **表的规模**
 

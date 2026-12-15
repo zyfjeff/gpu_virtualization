@@ -52,7 +52,7 @@ API 转发路线里帧在 host 拥有的 buffer 中，guest 只有影子标识�
 **guest 无法本地做编码管线**（除非拷回帧或再转发编码 API）。ABI 转发路线 guest 持真指针（S9 window），
 guest 里的 FFmpeg 直接可编。且 `libnvidia-encode` 脚下仍是同一套 ioctl ABI → **ABI 转发免费覆盖 NVENC/NVDEC**（窄腰论点实例）。
 
-**本机实测（2026-11-27）**：`nvidia-smi -q` 有独立 Encoder/Decoder 利用率与 Encoder Stats
+**本机实测**：`nvidia-smi -q` 有独立 Encoder/Decoder 利用率与 Encoder Stats
 （Active Sessions / Average FPS / Average Latency）；`/lib64/libnvidia-encode.so.595.99.02` 在位。
 
 ## 硬件与地址空间

@@ -161,84 +161,6 @@ __le32 paramsSize; __le32 status;                           // +8  = 32
 
 ---
 
-## 8. 拓展节的代码锚点（README §5）
-
-> 拓展节谈机制，**不在讲义里放位域**。这里是想核对字节时的落点。
-> 全部相对 ogkm（`NVIDIA/open-gpu-kernel-modules`）。
-
-### 8.1 GPFIFO entry 到底怎么填（T4 那一代）
-
-**`kernel-open/nvidia-uvm/uvm_turing_host.c:189-208`** `uvm_hal_turing_host_set_gpfifo_entry()`：
-
-```c
-fifo_entry_value  = HWVALUE(C46F, GP_ENTRY0, GET, NvU64_LO32(pushbuffer_va) >> 2);
-fifo_entry_value |= (NvU64)(HWVALUE(C46F, GP_ENTRY1, GET_HI, NvU64_HI32(pushbuffer_va)) |
-                            HWVALUE(C46F, GP_ENTRY1, LENGTH, pushbuffer_length >> 2) |
-                            sync_value) << 32;
-*fifo_entry = fifo_entry_value;
-```
-
-**读什么**：
-- 条目只有 8 字节，装的是 **pushbuffer 的 GPU VA + 长度 + 同步标志**，不是数据描述
-- VA 与长度都 **>>2** 存放（4 字节为单位），有断言兜：`va % 4 == 0`、`length % 4 == 0`（`:199-200`）
-- 调用方 `uvm_channel.c:984-1015` `internal_channel_submit_work()`：写完条目 → `mb()` → 写 GP_PUT。**屏障顺序是正确性的一部分**（注释明说 GPU 可能在 GP_PUT 写入后立刻改动那些数据）
-
-**位域定义**：`kernel-open/nvidia-uvm/clc46f.h:263-280`（`NVC46F_GP_ENTRY__SIZE = 8`）
-
-### 8.2 同 8 字节的双重解释
-
-**`uvm_turing_host.c:210-216`** `uvm_hal_turing_host_set_gpfifo_noop()`：
-
-```c
-// A NOOP control GPFIFO does not require a GP_ENTRY0.
-*fifo_entry = (NvU64)(HWVALUE(C46F, GP_ENTRY1, LENGTH, 0) |
-                      HWCONST(C46F, GP_ENTRY1, OPCODE, NOP)) << 32;
-```
-
-**读什么**：正常条目里 entry1 的 `7:0` 是 **GET_HI**；控制条目里同一段是 **OPCODE**（NOP / ILLEGAL / GP_CRC / PB_CRC）。**同一个环按条目类型切换解释方式** —— 这是操作码空间，不是结构体。virtq_desc 的 INDIRECT 只是换个表，字段语义不变。
-
-**同步语义真的在用**：`uvm_channel.c:3560` 发出 `UVM_GPFIFO_SYNC_WAIT`。
-
-### 8.3 命令流能操作自己的调度与故障（§5.3 旁证）
-
-**`clc46f.h:250-260`**：
-
-- `NVC46F_YIELD_OP_RUNLIST_TIMESLICE` / `NVC46F_YIELD_OP_TSG` —— 方法：**主动让出调度时间片**
-- `NVC46F_CLEAR_FAULTED`，`TYPE_PBDMA_FAULTED` / `TYPE_ENG_FAULTED` —— 方法：**清除自己的故障状态**
-
-**读什么**：命令流不是被动的数据描述，它能操作执行它的那个引擎的调度与故障状态。→ **S11**（调度）、**S13/S14**（故障）。
-
-### 8.4 上下文保存/恢复：per-arch 的契约（§5.4-5.5）
-
-**`src/common/inc/swref/published/{pascal,turing,ampere,blackwell}/*/dev_ctxsw_prog.h`** —— **每代硬件各一份**。
-
-配套：`src/nvidia/inc/kernel/gpu/gr/kernel_graphics_context_buffers.h`、`gr_ctxsw_dump_stage.h`。
-
-**读什么**：GPU **有**保存/恢复引擎状态的机制（抢占式上下文切换）。所以热迁移难**不在能力**。难在这套契约 per-arch、随版本变、且是内部实现细节而非稳定 ABI。
-
-### 8.5 一个读码陷阱：PBDMA_PB_HEADER 是解码态
-
-**`src/common/inc/swref/published/turing/tu102/dev_esched_pbdma.h:43`** 的 `NV_PBDMA_PB_HEADER(i)`（偏移 `0x84 + i*8192`）**不是 pushbuffer 原始 word**，是 **PBDMA 引擎的内部寄存器**，存**已解析**的 header。
-
-证据：**`src/nvidia/src/kernel/gpu/fifo/arch/turing/kernel_fifo_tu102.c:913-918`** 把它写进 `NV_RAMFC_PB_HEADER` —— **channel context 保存区**（`dev_ram.h`，word 33），不是命令流。
-
-原始 pushbuffer word 是 **class 的 DMA 编码**：`clc46f.h:284-335`（`NVC46F_DMA_SEC_OP` / `INCR_ADDRESS` / `INCR_SUBCHANNEL` / `INCR_COUNT` / `TERT_OP`）。
-
-**两者位域不同**：地址 `11:0` vs `13:2`、子通道 `15:13` vs `18:16`；操作码值 1/3/4/5/7 一致，0/2/6 名字不同（C46F 说"去看 `TERT_OP`"，PBDMA 存解析结果）。
-
-**UVM 自己构造 method header 的地方**（完全开源，最好的对位材料）：
-`kernel-open/nvidia-uvm/uvm_push_macros.h:119-129` `UVM_METHOD_INC` / `UVM_METHOD_NONINC`。
-
-**读什么**：混淆"引擎内部解码态"与"软件写入的原始编码"会得出错误结论。`LEVEL`/`CONDITIONAL` 属于 **GPFIFO entry**，不属于 method header。
-
-### 8.6 论据的边界：SUBROUTINE 硬件有但驱动未用
-
-全仓 `grep -rn "LEVEL_SUBROUTINE\|FETCH_CONDITIONAL" --include=*.c` → **只命中 class 头文件，无任何实现发出它们**。
-
-**所以"命令流有子程序/条件执行"不能当论据** —— 硬件有，读得到的驱动没用。站得住的是 §8.2 的两条。
-
----
-
 ## 走读产出
 
 1. GPU 与网卡在"谁编程硬件"上的本质区别是什么？
@@ -248,13 +170,3 @@ fifo_entry_value |= (NvU64)(HWVALUE(C46F, GP_ENTRY1, GET_HI, NvU64_HI32(pushbuff
 5. 实验里 `0x2a` 的 size=32 对应哪个结构体？怎么验证的？
 6. guest driver 刻意**不**做什么？为什么？
 7. 为什么"单流带宽不够"**不成立**？真正成立的四条理由是什么？
-
-**拓展节（README §5）**：
-
-8. "解码 → 解析引用 → 重放"三步，网卡为什么每步都平凡？GPU 每步各卡在哪？
-9. "解析引用"这一步，网卡的地址和 GPU 的地址分别落在**谁掌握的地址空间**里？为什么这是根本性差异而非难度差异？
-10. **自包含**和**可乱序**是一回事吗？为什么立论必须落在前者？
-11. GPU 有抢占式上下文切换，说明引擎状态**可以**保存。那热迁移到底难在哪三点？
-12. 为什么说"热迁移难"和"不能照搬 virtio-net"是同一个根因？这个根因怎么解释 S16 的存在？
-13. 谁能做 GPU 热迁移？为什么这是知识边界而非工程能力问题？
-14. §8.6：为什么 SUBROUTINE / CONDITIONAL FETCH **不能**当论据？§8.5：`NV_PBDMA_PB_HEADER` 与原始 pushbuffer word 差在哪？

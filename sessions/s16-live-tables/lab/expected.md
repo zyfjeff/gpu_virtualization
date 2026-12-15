@@ -116,7 +116,7 @@ BACKEND_ARGS="--caps graphics,compute,video,utility" \
 
 本讲是最后一讲。**README §5 回到 S1 的问题给出完整回答** —— 十六讲的问题链在此闭合。
 
-## ✅ T2 实测：五节全部送达（2026-11-26）
+## ✅ T2 实测：五节全部送达
 
 backend 日志实测：
 ```

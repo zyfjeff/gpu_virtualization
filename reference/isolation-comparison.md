@@ -6,7 +6,7 @@
 > **来源与署名**：本文是上游 `virtio-nvgpu/docs/gpu-sharing-design-comparison.md`（2766 行）
 > **§7 安全性与多租性 / §8 资源限制与切分** 两节的**精简重写**，非逐字复制。
 > 原文作者对三方做了逐行核查，本文保留其结论与**诚实边界**，并按本课程纪律重新组织。
-> 上游快照：分支 `fix/guest-multi-gpu-and-rm-export`，HEAD `c9d35fb`（2026-10-16 复核）。
+> 上游快照：分支 `fix/guest-multi-gpu-and-rm-export`，HEAD `c9d35fb`。
 >
 > **核实分级**：
 > - **【本机复核】** = 本课程在 `/root/code/virtio-nvgpu` 上独立核对过
@@ -374,7 +374,7 @@ NVIDIA 官方定性：time-slicing **"no memory or fault-isolation between repli
 ## 14. 来源与核实状态
 
 **主来源**：`virtio-nvgpu/docs/gpu-sharing-design-comparison.md` §7（7.1–7.12）、§8（8.0–8.11）。
-上游快照 `c9d35fb`（分支 `fix/guest-multi-gpu-and-rm-export`，2026-10-16 复核）。
+上游快照 `c9d35fb`（分支 `fix/guest-multi-gpu-and-rm-export`）。
 **本文是精简重写，不是复制**；原文另有 §3–§5 三方架构详解、§6 对比矩阵、§9–§11 场景与局限，这些部分本课程各讲已自包含覆盖，未纳入。
 
 **本课程独立复核的项**（在 `/root/code/virtio-nvgpu` 上）：
