@@ -281,6 +281,24 @@ CUDA 把翻译集中到 `cudaGraphInstantiate` 一次烘焙。
 所有权与可达性分离 → 软件 backend（vhost/tap、QEMU block）必须 bounce 一次 memcpy。
 演化方向是消除 bounce：vDPA（IOMMU 把 GPA→HPA 映给设备，硬件直接 DMA guest buffer）、virtio-fs DAX（映射代拷贝）。
 
+**但"拷贝 vs 不拷贝"不是 NIC 与 GPU 的本质差别** —— NIC 在好路径上同样零拷贝。
+本质是**数据在谁的地盘上**：
+
+| | NIC | GPU |
+|---|---|---|
+| 工作数据在哪 | **系统内存**（guest RAM 的 packet buffer） | **显存**（设备本地内存） |
+| 谁是主人 | guest 内存是主人，**设备是访客** | 设备内存是主人，**guest 是访客** |
+| 访问方向 | 设备 → guest 内存 | guest → 设备内存 |
+
+**guest RAM 里根本没有 framebuffer** —— GPU 的问题不是"把数据搬过去"，而是"guest 怎么访问一块不在自己内存图里的内存"。
+
+于是两者需要的东西完全不同：
+
+- **NIC 要"设备侧的地址翻译"**：GPA→HPA 这张表 **VMM 本来就有**（guest 内存图是它建的），IOMMU/vDPA 直接可用。
+- **GPU 要"guest 侧的映射建立"**：显存由 host RM 分配管理，**不在 VMM 的内存图里，没有现成表可查**；guest 拿到偏移/句柄后必须新建映射（window/aperture，S9）。
+
+> **NIC 虚拟化是把已有的翻译能力接给设备；GPU 虚拟化是凭空建立一条 guest 到设备内存的通路。**
+
 **GPU 为什么不能照搬 vDPA**：NIC 的 DMA 翻译在 IOMMU（标准公开）；NVIDIA GPU 的 DMA 翻译在
 **GPU 自己的 MMU**，页表由闭源 RM/GSP 管理，IOMMU 管不到。任意 guest 页必须经驱动 ABI 注册/pin/映射
 才设备可达——"guest 分配、设备直读"走不通（除非 vGPU/SR-IOV 式官方硬件+驱动栈）。

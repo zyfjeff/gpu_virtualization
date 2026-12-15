@@ -237,7 +237,7 @@ BACKEND_ARGS="--caps graphics,compute,video,utility" \
 | 约束 | 网卡 | GPU | 导致的讲次 |
 |---|---|---|---|
 | **谁编程硬件** | guest 内核填描述符，格式公开 | **闭源 UMD 写命令缓冲，格式闭源** | S1/S2/S11 |
-| **数据量级** | 包级，可逐包转发 | **帧级 ~2 GB/s，不可逐帧拷贝** | S1/S9 |
+| **数据归属地** | 数据在 guest 内存，**设备是访客**；出口在 host | **数据在显存，guest 是访客** —— guest RAM 里没有 framebuffer，须新建映射（VMM 无现成表可查） | S1/S9 |
 | **完成通知** | 中断可注入 guest | **中断在 host，guest 收不到** | S10 |
 
 **所以正解是虚拟化 ABI，不是虚拟化设备：**

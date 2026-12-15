@@ -44,7 +44,31 @@ S1 算过：4K RGBA 一帧 33.2 MB，60 fps → **1.99 GB/s**。
 之间 bounce 一次 memcpy。拷贝不是实现瑕疵，是结构性必然。
 
 生态的演化方向恰是消除 bounce：**vDPA**（硬件 virtio 环 + IOMMU 把 GPA→HPA 映给设备，NIC 直接 DMA guest buffer）、
-**virtio-fs DAX**（映射代替拷贝）。本项目把同一方向做到 GPU，但 GPU 有个 NIC 没有的障碍：
+**virtio-fs DAX**（映射代替拷贝）。
+
+**所以"拷贝 vs 不拷贝"不是 NIC 与 GPU 的本质差别** —— NIC 在好路径上同样零拷贝。
+本质差别是**数据在谁的地盘上**：
+
+| | NIC | GPU |
+|---|---|---|
+| 工作数据在哪 | **系统内存**（guest RAM 里的 packet buffer） | **显存**（设备本地内存：framebuffer / texture / pushbuffer / 计算结果） |
+| 谁是主人 | guest 内存是主人，**设备是访客** | 设备内存是主人，**guest 是访客** |
+| 访问方向 | 设备 → guest 内存（NIC 作为 DMA master 来取/放） | guest → 设备内存（guest 要去看设备上的东西） |
+
+**guest RAM 里根本没有 framebuffer。** 所以 GPU 的问题不是"把数据搬过去"，
+而是"**guest 怎么访问一块不在自己内存图里的内存**"。
+
+由此推出**两种完全不同的虚拟化需求**：
+
+- **NIC：需要"设备侧的地址翻译"。** 描述符里是 GPA，设备 DMA 只认 HPA/IOVA，
+  而 **VMM 本来就有 GPA→HPA 这张表**（guest 内存图是它建的）→ IOMMU/vDPA 能直接解决，**翻译能力是现成的**。
+- **GPU：需要"guest 侧的映射建立"。** 显存由 **host RM 分配和管理**，**不在 VMM 的内存图里**，
+  VMM **没有现成表可查**。guest 拿到的是偏移/句柄，必须**新建一个映射**才能访问 → 这就是 window/aperture。
+
+> **NIC 虚拟化是把已有的翻译能力接给设备；GPU 虚拟化是凭空建立一条 guest 到设备内存的通路。**
+> 前者有表可用，后者没有。
+
+本项目把零拷贝做到 GPU，但 GPU 还有个 NIC 没有的障碍 —— **连"设备侧翻译"这条路也被堵了**：
 
 | | NIC | NVIDIA GPU |
 |---|---|---|
@@ -89,7 +113,14 @@ S2 实测 BAR1 = 256 MiB ≪ VRAM 15360 MiB。RM 通过 BAR1 页表把"当时需
 | 窗口大小 | 256 MiB（可 Resizable BAR 放大） | **1 GiB**（创建 VM 时固定） |
 | 映射类型 | write-combine（MMIO 必需） | write-combine（同理） |
 
-**write-combine 不是可选优化，是这类孔径所需的映射类型**（S2 §2.4 已讲 BAR1 是 MMIO 孔径）。
+**判据不是"哪块内存"，而是"这块内存设备是否也在写、是否 coherent"**：
+
+- **window** 映射的是**显存替身** —— GPU 也在写、PCIe 上非 coherent → **WC**
+- **aperture** 映射的是 **host 内核的普通内存**（UVM 信号量池）—— coherent → **WB**
+
+代码注释原话（`driver/virtio_gpu_nv.c:3045-3049`）："It is the host kernel's ordinary memory, so it is mapped write-back."
+
+WC 为什么必需、以及它的代价（弱序、敲 doorbell 前必须 `sfence`）见 **S2 §2.4**。
 
 ### 2.4 为什么 UVM 信号量池需要第二块区域
 
