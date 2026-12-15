@@ -70,8 +70,7 @@ RM 权限模型与四层防护 —— **全部写在讲义里**，关键代码�
 `NVIDIA/open-gpu-kernel-modules`（讲义中简称 **ogkm**）。
 
 **知识来源与核实状态**：讲义区分【已核实】（逐条核对过 ogkm 源码，多引 580.126.20）
-与【通用背景】/【文档自述】。本机 595.99.02 与 580 的差异另行标出。
-来源对照见 [`reference/primer-map.md`](reference/primer-map.md)。
+与【通用背景】/【文档自述】。本机 595.99.02 与 580 的差异在 S4 / S12 逐项标出。
 
 **独立事实核查**：已对照 **ogkm 620.73.04** 与 **virtio-nvgpu driver 源码**逐条核查（语义断言 + 代码锚点 + 真机实时），核心论断全部确认。
 
@@ -117,7 +116,7 @@ labs/setup/            实验 0：环境准备脚本（含 KVM 探针）
 labs/baremetal/        Tier 1 实验
 labs/vm/               Tier 2 实验
 labs/common/           共享工具
-reference/             primer-map / glossary / gpu-driver-primer（零 GPU 基础补课）/ virt-routes（路线全景对比）/ isolation-comparison（三方隔离横向对比）
+reference/             glossary / gpu-driver-primer（零 GPU 基础补课）/ virt-routes（路线全景对比）/ isolation-comparison（三方隔离横向对比）
 assets/                图
 ```
 
