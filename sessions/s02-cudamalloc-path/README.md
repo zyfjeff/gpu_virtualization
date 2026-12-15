@@ -97,7 +97,27 @@ gVisor 的设计提案把这条写成核心难点：
 
 **关键推论：BAR1 默认远小于物理显存。** RM 通过 BAR1 页表把"当时需要 CPU 访问的那部分 FB"映射进这个窗口，用完换出。
 
-所以 `RM_MAP_MEMORY`（`0x4E`，S1 实验里出现 31 次）返回的 CPU 地址，**本质是 BAR1 孔径内的一个偏移**。这也解释了为什么 **write-combine 不是可选优化，而是 BAR1 这段 MMIO 窗口所需的映射类型**（→ S9）。
+所以 `RM_MAP_MEMORY`（`0x4E`，S1 实验里出现 31 次）返回的 CPU 地址，**本质是 BAR1 孔径内的一个偏移**。
+
+#### 为什么 BAR1 必须 write-combine
+
+| 类型 | 读 | 写 | 用于 |
+|---|---|---|---|
+| **WB** | 命中 cache 不下总线 | 留在 cache，晚点写回 | RAM |
+| **UC** | 每次下总线 | 每个 store 立刻一笔总线事务，强序 | 设备寄存器 |
+| **WC** | 每次下总线（**不缓存**） | 攒进 WC buffer（一个 cache line），攒满或遇 fence 才**整行突发** | 批量数据孔径 |
+
+**不能 WB**：显存是 **GPU 也在写**的内存，PCIe 上 CPU 与显存**非 cache coherent**。WB 两头错 —— CPU 读命中自己的 cache，看不到 GPU 刚写的像素；CPU 写留在 cache 里，GPU 看不到。**所以至少必须 UC，这是正确性。**
+
+**但 UC 对 BAR1 慢到不可用**：BAR1 是**数据面孔径**，通过它写的是几十 MB 像素，不是偶尔戳寄存器。UC 下每个 store 一笔独立 PCIe 事务 —— 4 字节载荷配十几字节 TLP 头，且强序基本串行。一帧 33 MB 就是八百多万笔小事务。
+
+**WC 是唯一既正确又可用的**：读不缓存（看得到 GPU 写的），写攒成整行突发（摊掉事务头、允许多笔 outstanding）。
+
+> 严格说 UC 也*正确*，只是慢到不可用 —— "必需"是实用意义上的。
+
+**代价：WC 弱序。** "我写完了" ≠ "设备看到了"，敲 doorbell 前必须 `sfence` 把 WC buffer 逼下去。**这就是 S11"两次屏障"的来历** —— 不是保险，是 WC 语义要求的。
+
+**虚拟化侧的同一条约束**：EPT 有自己的内存类型位（IPAT/EMT）。直通设备 BAR 时 VMM 必须在 EPT 里标对 UC/WC，否则 guest 的 WB 语义盖过来 —— 症状是"寄存器读到陈旧值"或"写了设备没反应"。
 
 **命名陷阱**：BAR1 是 64 位 BAR，占 PCI Region 1 **和** 2。所以 NVIDIA 内部的 "BAR2" 对应 **PCI Region 3**（`kernel-open/common/inc/nv-pci.h:30-31`：`NV_GPU_BAR1 1` / `NV_GPU_BAR3 3`）。
 
@@ -229,13 +249,15 @@ find / -name "libvulkan_nvidia*"         → (空)
 **⑥ 设备节点清单**
 
 ```
-/dev/nvidiactl  /dev/nvidia0  /dev/nvidia1  /dev/nvidia2  /dev/nvidia3
+/dev/nvidiactl  /dev/nvidia0  /dev/nvidia1  /dev/nvidia2
 /dev/nvidia-uvm  /dev/nvidia-uvm-tools  /dev/nvidia-modeset
 /dev/nvidia-caps/nvidia-cap1  /dev/nvidia-caps/nvidia-cap2
-/dev/dri/renderD129  /dev/dri/renderD130
+/dev/dri/renderD128  /dev/dri/renderD129  /dev/dri/renderD130
 ```
 
-注意：**只有 2 张卡，却有 nvidia0..3 四个节点**。minor 号不是 GPU 序号 —— 这正是本项目 guest driver 要按 backend 给的 `gpu_slots[i].minor` 建节点、而非自己数卡的原因（`driver/virtio_gpu_nv.c:5602-5614`）。
+本机 **3 张 T4**，节点 `nvidia0..2`、render node `renderD128..130`，此处恰好一一对应。
+
+**但 guest driver 不能假设这种对应。** minor 号由 host 驱动分配，不保证从 0 连续（历史上出现过卡数与节点数不一致的情形），所以本项目按 backend 给的 `gpu_slots[i].minor` 建节点，**而非自己数卡**（`driver/virtio_gpu_nv.c:5602-5614`）。render node 的编号同理是 DRM 全局递增，不是 GPU 序号。
 
 ### 4.2 判读要点
 
@@ -246,7 +268,123 @@ find / -name "libvulkan_nvidia*"         → (空)
 
 ---
 
-## 5. 残留问题
+## 5. 拓展｜`cudaMalloc` 到底做了什么
+
+> **本节是第一遍的深化。** 第一遍回答了"库怎么分层"（cudart → libcuda → ioctl），
+> 但标题问的"到底发生了什么"在 **GPU 侧**没答。本节补上，全部结论有本机实测支撑。
+> 实验脚本见 [`labs/baremetal/s02-userland-stack/deep/`](../../labs/baremetal/s02-userland-stack/deep/)，
+> VMA 原文与 ioctl 号等字节细节见 [code-reading.md](code-reading.md) §8。
+
+### 5.1 device 指针不是 CPU 地址
+
+`cudaMalloc` 返回的值长得和 CPU 指针一模一样（同位宽、同数量级）。但：
+
+> **同一个数值：CPU 解引用 → SIGSEGV；GPU kernel 读写 → 完全正常，结果正确。**
+
+实测（T4 / 595.99.02 / CUDA 13.2）：一个 kernel 往该指针写 `p[i] = i`，`cudaMemcpy` 读回
+`h[0]=0 h[1]=1 h[1023]=1023` **PASS**；而 CPU 直接读同一地址被子进程信号 11 杀死。
+
+**所以它是 GPU 虚拟地址，在 GPU 自己的 MMU 里解释。** CPU 的 load/store 查进程页表，
+那里这段地址**不可访问** —— 不是权限设错了，是**这条通路根本没建**（见 §5.4）。
+
+### 5.2 UVA：统一的是数值编排，不是翻译机制
+
+CUDA 的 **UVA（Unified Virtual Addressing）** 让 host 指针与 device 指针**共用一套数值空间、永不冲突**。
+好处是**从指针值本身就能判断种类** —— `cudaMemcpy` 自动判方向靠的就是它。
+
+**但翻译是两套独立的 MMU**：
+
+| | 翻译者 | 查什么 |
+|---|---|---|
+| CPU load/store | **CPU MMU** | 进程页表 |
+| GPU 访存 | **GPU MMU（GMMU）** | **GPU 页表**（RM / UVM 建） |
+
+驱动在进程地址空间里圈下一段**不可访问的保留区**，唯一目的是**防止 host 分配器把同一数值分给别人**。
+实测该保留区是 **arena 级**（一次圈约 100 MiB），`cudaFree` 之后**依然存在** —— 不是每次分配建一个映射。
+
+> **这条结论直接通向 S8**：两套 MMU 独立，且 **GPU PTE 里存的是物理地址、只有一级翻译**（S1 §5.2），
+> 所以 **guest 的 GPA 不能填进 GPU 页表** —— GPU 不会替你再走一遍 EPT。
+> **地址数值可以协调，翻译机制不能合并。**
+
+### 5.3 属性查询查的是 libcuda 自己的表，不是 VMA
+
+`cudaPointerGetAttributes` 怎么从指针查出种类？**不是查 VMA 权限**，三条判据证伪：
+
+1. **普通 `malloc` 的指针**（合法 CPU 地址、可读可写）→ 报"未登记"
+2. **同一个保留区 VMA、同样权限**：已分配的地址报 device，**区内未分配的地址报未登记**
+3. **`cudaFree` 之后 VMA 一字未变**，答案从 device 变成未登记
+
+真实机制：**libcuda 是发分配 ioctl 的那一方，它自己维护一张已分配区间的登记表**，查询就是在表里做区间查找。
+
+**纯用户态，零 syscall**：实测 **20 万次查询，整个进程 ioctl 总数仍是初始化的 618**（一个没增）。
+这也解释了它为什么必须快 —— `cudaMemcpy` 每次都要靠它判方向。
+
+### 5.4 `cudaMalloc` 的三步分解 —— BAR1 映射不在其中
+
+| 步骤 | 是什么 | 每次 `cudaMalloc` 都做？ |
+|---|---|---|
+| ① **GPU VA space 里分配一段范围** | 拿到"地址" | ✓ |
+| ② **物理显存分配** | 拿到"内存" | ✓ |
+| ③ **建 GPU 页表，把 ① 映到 ②** | 让地址指向内存 | ✓ |
+| ④ 进程 VA 空间的 UVA 占位 | 防数值冲突 | **arena 级**，非每次 |
+| ⑤ **BAR1 映射 + mmap** | 让 **CPU** 能访问 | **✗ 不在其中**，按需另做 |
+
+**决定性实测**：让 `cudaMalloc` 次数变，看哪个 ioctl 跟着涨（每次 1 MiB，无 kernel、无 memcpy）：
+
+| N | `RM_ALLOC` | **`RM_MAP_MEMORY`** | `RM_ALLOC_MEMORY` | ioctl 总数 |
+|---|---|---|---|---|
+| 1 | 136 | **33** | 5 | 622 |
+| 10 | 140 | **33** | 5 | 650 |
+| 100 | 185 | **33** | 5 | 965 |
+
+**分配 100 块显存，映射 ioctl 一次没增 —— 恒定 33。** 那 33 次是**设置期的固定映射**
+（channel / USERD / pushbuffer / 信号量池之类），与用户分配多少块显存无关。
+
+> **这解释了 S1 那个比例**：126 次 `RM_ALLOC` vs 31 次 `RM_MAP_MEMORY` ——
+> **alloc 随分配走，map 是设置期固定的少数几次**，不是"每次分配都映射"。
+>
+> 也解释了 §5.1：`cudaMalloc` 的指针 CPU 不能解引用，**因为压根没做 ⑤**。
+> S5 的 `rm_hello` 里手工做过 ⑤（`alloc` → `MAP_MEMORY` → `mmap`），当时那些 mmap 坑正是因为它是独立一步。
+
+**另一个观察**：`RM_ALLOC` 增长是**次线性**的（N=1→10 只 +4）。100 次 1 MiB 分配没产生 100 个新 RM 对象
+—— **驱动内部本来就有子分配/池化**。这条线索通向 §5.5。
+
+### 5.5 `cudaMallocAsync`：稳态下 ①②③ 全省
+
+同样 2000 次"分配 + 释放"，两种 API 对照：
+
+| N=2000 | `cudaMalloc` | `cudaMallocAsync` |
+|---|---|---|
+| **每次耗时** | **189.8 µs** | **7.4 µs**（~26×） |
+| **ioctl 总数** | **14623** | **633** |
+| `RM_ALLOC` | 2136 | **138** |
+| `RM_FREE` | **2005** | **6** |
+
+**633 ≈ 初始化的 622 —— 2000 次分配释放几乎零 ioctl。**
+
+**所以不是"省掉物理分配、还要建页表"，而是 ①②③ 全免。** 若每次仍建页表就会有每次的 ioctl。机制：
+
+- **池子同时保留物理内存和 VA→物理映射**
+- `cudaFreeAsync` **不把内存还给驱动**，只还给池子 → `RM_FREE` 从 2005 掉到 6（池收尾）
+- 下次从池里拿一块**已映射好**的块 → 一步都不用做
+- 昂贵的物理分配 + 建页表 + TLB 失效，**只在池增长时发生一次**
+
+> **S1 预言的又一次实证**：ioctl 次数与工作量无关。2000 次分配释放，633 恒定。
+>
+> **判读纪律**：**耗时随机器负载波动**（复测得 262 µs vs 8.1 µs，量级与倍数关系不变），
+> **ioctl 计数才是稳定判据** —— 复测逐项完全一致（14623 / 633、2136 / 138、2005 / 6）。
+
+**为什么 `cudaMalloc` 慢**（对照 `malloc` 纯用户态 arena、零 syscall）：
+
+- ①②③ 都要进内核，且 **RM 逻辑在 GSP 上 → 每步 GSP RPC 往返**（S12）
+- **② 物理显存分配要 scrub 清零** —— 防下一个 client 读到上一个的数据。
+  **S5 亲手测到过**：free 后读那个 mmap 指针得到 `0x0` 而非 `0xdead0000`，就是这个机制
+- **③ 建页表后 GPU 侧 TLB 要 invalidate**
+- `cudaMalloc` 是**同步点**，可能与整个设备隐式同步；`cudaMallocAsync` 是 **stream-ordered**，只在流内排序
+
+---
+
+## 6. 残留问题
 
 现在知道了：`libcuda.so` 是那 537 个 ioctl 的发出者，它经 `/dev/nvidia*` 与内核对话，用的是 `ioctl` + `mmap`。
 
@@ -289,4 +427,28 @@ BAR1 有页表、是孔径
   → RM_MAP_MEMORY 返回的是 BAR1 内偏移
       → write-combine 是必需而非优化（S9）
   → BAR1 是 64 位占 Region 1+2 → NVIDIA "BAR2" = PCI Region 3
+```
+
+**拓展链条（§5）**：
+
+```
+cudaMalloc 返回的值长得像 CPU 指针
+  → 实测：CPU 解引用 SIGSEGV，GPU kernel 读写正常
+  → 它是 GPU VA，在 GPU 自己的 MMU 里解释
+
+UVA 统一数值编排（host/device 指针不冲突）
+  → 但翻译是两套独立 MMU
+  → 进程里那段不可访问保留区是 arena 级占位，防数值冲突
+  → 通 S8：GPU PTE 吃物理地址、只有一级 → guest GPA 不能进 GPU 页表
+
+属性查询不查 VMA（同 VMA 同权限答案不同 / free 后 VMA 不变答案变）
+  → 查 libcuda 自己的用户态区间表 → 20 万次查询零 ioctl
+
+cudaMalloc = ①GPU VA 分配 + ②物理显存 + ③建 GPU 页表
+  → ⑤BAR1 映射不在其中（100 次分配，RM_MAP_MEMORY 恒 33）
+  → 解释 S1 的 126 ALLOC vs 31 MAP，也解释 CPU 为何不能解引用
+
+cudaMallocAsync 池保留物理内存 + 映射
+  → 稳态下 ①②③ 全免（2000 次分配释放，ioctl 633 恒定，26× 快）
+  → cudaMalloc 慢在：GSP RPC 往返 + scrub 清零 + TLB 失效 + 同步点
 ```

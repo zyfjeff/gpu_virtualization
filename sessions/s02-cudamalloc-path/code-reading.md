@@ -222,6 +222,99 @@ LD_DEBUG=libs → find library=libcuda.so.1
 
 ---
 
+## 8. 拓展节的字节级证据（README §5）
+
+> 实验脚本：[`labs/baremetal/s02-userland-stack/deep/`](../../labs/baremetal/s02-userland-stack/deep/)。
+> 全部实测于 T4 / 595.99.02 / CUDA 13.2。
+
+### 8.1 三条 VMA 原文 —— 权限位与 backing 才是判据
+
+```
+cudaMalloc        0x7f0b5d000000
+  7f0b56200000-7f0b5d200000 ---p 00000000 00:00 0
+cudaMallocHost    0x7f0b5d200000
+  7f0b5d200000-7f0b5d400000 rw-s 00000000 00:01 10522  /dev/zero (deleted)
+cudaMallocManaged 0x7f0b56000000
+  7f0b56000000-7f0b56200000 rw-s 7f0b56000000 00:05 1470  /dev/nvidia-uvm
+```
+
+**读什么**：
+- `---p` = 无读/无写/无执行、private、**无 backing file** → 纯占位，CPU 不可访问
+- `cudaMallocHost` 的起始地址 `7f0b5d200000` **恰好等于保留区的结束地址** → 分配器在避开已圈走的数值
+- managed 的 backing 是 **`/dev/nvidia-uvm`**，不是匿名内存
+
+### 8.2 保留区是 arena 级，不是每次分配一个
+
+另一次运行：`7f0e22000000-7f0e28400000 ---p` = **0x6400000 = 100 MiB**，而只分配了 1 MiB。
+**`cudaFree` 之后该 VMA 完全不变。**
+
+**读什么**：驱动一次性圈下一大段数值，之后在里面切分。**登记粒度在 libcuda 的用户态表里，不在内核 VMA 里。**
+
+### 8.3 属性查询的三条证伪判据
+
+| 查询对象 | 结果 | 所在 VMA |
+|---|---|---|
+| 普通 `malloc` 指针 | `type=0` 未登记 | `rw` 匿名 |
+| `cudaMalloc` 后的指针 | `type=2` device | `7f0e22000000-7f0e28400000 ---p` |
+| **同区内未分配地址**（`d - 1MiB`） | **`type=0` 未登记** | **同一个 VMA、同样 `---p`** |
+| **`cudaFree` 之后**的原指针 | **`type=0` 未登记** | **VMA 一字未变** |
+
+`cudaPointerGetAttributes` 返回 `cudaPointerAttributes.type`：`0`=未登记 / `1`=host / `2`=device。
+
+**syscall 计数**：20 万次查询，`strace -c -e trace=ioctl` 报 **618 次**（= 初始化固定开销），**零增长**。
+
+> **CUDA 13 API 变更**：`cudaPointerAttributes.memoryType` 已移除，改用 **`.type`**。照旧字段写会编译失败。
+
+### 8.4 ioctl 号对照与计数方法
+
+| ioctl | `_IOC_NR` | 含义 |
+|---|---|---|
+| `RM_ALLOC` | `0x2b` | 建 RM 对象 |
+| `RM_MAP_MEMORY` | `0x4e` | 建立 CPU 侧映射（BAR1 / window） |
+| `RM_ALLOC_MEMORY` | `0x27` | 分配内存对象 |
+| `RM_FREE` | `0x29` | 释放对象 |
+
+计数：`strace -f -e trace=ioctl -o FILE ./prog`，再 `grep -c "0x46, 0x2b" FILE`（`0x46` = type `'F'`）。
+
+**分配次数 vs 映射次数**（每次 1 MiB，无 kernel / 无 memcpy）：
+
+| N | `0x2b` | `0x4e` | `0x27` | 总数 |
+|---|---|---|---|---|
+| 1 | 136 | **33** | 5 | 622 |
+| 10 | 140 | **33** | 5 | 650 |
+| 100 | 185 | **33** | 5 | 965 |
+
+**`0x2b` 次线性增长**（N=1→10 只 +4）→ 驱动内部有子分配/池化。
+
+**同步 vs 流序分配**（N=2000，先做一次 warmup 分配排除初始化）：
+
+| | `0x2b` | `0x29` | ioctl 总数 | 每次耗时 |
+|---|---|---|---|---|
+| `cudaMalloc`/`cudaFree` | 2136 | 2005 | 14623 | 189.8 µs |
+| `cudaMallocAsync`/`cudaFreeAsync` | 138 | **6** | **633** | **7.4 µs** |
+
+### 8.5 managed 的 offset == VMA 起始地址
+
+```
+7f0b56000000-7f0b56200000 rw-s 7f0b56000000 00:05 1470 /dev/nvidia-uvm
+                              ^^^^^^^^^^^^ offset 等于起始地址
+```
+
+普通文件映射的 offset 是**文件内偏移**；这里等于**虚拟地址本身**。
+
+**读什么**：UVM 要求映射落在**它指定的那个地址**上。这正是 **S9 §2.4** 里 aperture 存在的理由
+（window 只能给"window 内某偏移"，给不了这种语义），也是 S9 那个 `SEMPOOL_STRIDE` 平移机制的由来。
+
+### 8.6 一个实验方法陷阱：fork 会污染 managed 的结果
+
+首轮测试在**fork 出的子进程**里读三种指针，managed 也报 SIGSEGV —— **假象**。
+改为在**父进程**直接读写：managed **完全正常**（写 3.5 读回 3.5）。
+
+**读什么**：UVM 映射**不能跨 fork 使用**。测 CPU 可访问性时，device 指针要用子进程（防真段错误杀掉父进程），
+但 **managed / host 必须在父进程测**，否则会把 fork 的限制误读成内存类型的限制。
+
+---
+
 ## 走读产出
 
 1. 为什么 `libcudart` 不能直接对内核说话？
@@ -231,3 +324,12 @@ LD_DEBUG=libs → find library=libcuda.so.1
 5. `libvulkan_nvidia.so` 存在吗？真实 ICD 是什么？
 6. 为什么连 `/sys/module/nvidia_modeset/initstate` 都要伪造？不造会怎样？
 7. `ldd` 为什么看不见 GPU 栈？两个原因分别是什么？
+
+**拓展节（README §5）**：
+
+8. 同一个指针值 CPU 段错误、GPU 读写正常，说明它在哪套 MMU 里解释？
+9. UVA 统一的是什么、不统一的是什么？那段 `---p` 保留区的作用是什么，粒度是每次分配还是 arena？
+10. 哪三条判据证明属性查询不查 VMA？为什么它必须零 syscall？
+11. `cudaMalloc` 的 ①②③ 分别是什么？为什么 ⑤（BAR1 映射）不在其中？哪个实测数字证明了这点？
+12. `cudaMallocAsync` 稳态下省掉了哪几步？为什么"只省物理分配、还要建页表"是错的？
+13. managed 那条 VMA 的 offset 等于起始地址，说明 UVM 有什么要求？通向 S9 的哪个机制？

@@ -32,6 +32,7 @@
 - **代码**：`driver/virtio_gpu_nv.c:588-595`（cdev 注册）、`:5649-5751`（probe 里建节点）；用户态库分层与设备节点表已写入讲义
 - **实验 T1**：strace 真实 CUDA 程序，抓 open/ioctl/mmap 时序；对照 `/dev/nvidia*` 与 `/proc/driver/nvidia`
 - **复用探针**：`rig-probe-cuda.sh`、`guest-probe-vulkan.sh`（T2）
+- **拓展节（§5，第二遍深化）**：**`cudaMalloc` 到底做了什么**。device 指针是 **GPU VA**（同一数值 CPU 段错误、GPU 读写正常）；**UVA 统一数值编排而非翻译机制**，进程里那段不可访问保留区是 **arena 级占位**；属性查询查 **libcuda 自己的用户态区间表**（三条判据证伪"查 VMA"，20 万次查询零 ioctl）；`cudaMalloc` = **①GPU VA 分配 + ②物理显存 + ③建 GPU 页表**，**BAR1 映射不在其中**（100 次分配 `RM_MAP_MEMORY` 恒 33）；`cudaMallocAsync` 稳态下 **①②③ 全免**（2000 次分配释放 ioctl 633 恒定，~26× 快）。实验 `labs/baremetal/s02-userland-stack/deep/`（已真跑），字节级证据见 code-reading §8
 - **残留**：这些 ioctl 的参数是什么结构？→ **S3**
 
 ### ✅ S3｜闭源 UMD 和开源 KMD 之间唯一的契约是什么？
