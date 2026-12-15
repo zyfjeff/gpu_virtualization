@@ -78,6 +78,11 @@ RM 权限模型与四层防护 —— **全部写在讲义里**，关键代码�
 （`GP_ENTRY1_PRIV` 消失代际应为 Turing 而非 Ampere；firmware MODE 常量名多了 `STR_`）。
 完整报告见 [`reference/fact-check-620.md`](reference/fact-check-620.md)。
 
+**第二轮核查（2026-12-15）**：补查 **virtio-nvgpu driver 代码锚点**（32 条，27 条完全确认，**零事实错误**）
++ **真机实时核查**（BAR1/GSP/ICD 等头部事实全部仍成立）+ **C probe 取 sizeof**
+（`NV_CHANNELGPFIFO_ALLOCATION_PARAMETERS` 580:368→595:368→620:376，钉死漂移）。
+报告见 [`reference/fact-check-round2.md`](reference/fact-check-round2.md)。
+
 **原创部分**：问题链结构、第一性原理推导、全部实验脚本与判读、活体实测数据、
 以及**四处自我纠错**（见下）。
 

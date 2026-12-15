@@ -129,7 +129,13 @@ if !sel.exact {
 }
 ```
 
-各表的 `select(v)` 在 `gen/src/{rmctrl,rmallow,uvm,osdesc,vidmem}/mod.rs`，按 `PROFILES` 升序版本匹配。
+各表的 `select(v)` 在 `gen/src/{rmctrl,rmallow,uvm,osdesc,vidmem}/mod.rs`，`PROFILES` 按升序存放，`select` 用 `.iter().rev().find(|p| p.version <= v)` 取**最近的老表**。
+
+> **精确化注记（2026-12-15 源码核查）**：上面 `if !sel.exact` 的注释描述的是*意图*；
+> 在 `mod.rs`（函数 `set_host_driver_version`，约 520 起）里 `!exact` 分支**只打 warn**，
+> **真正的拒绝执行在 `device/src/nvidia/nested.rs:293-302`**（`!exact && in_any_table` → `NV_ERR_NOT_SUPPORTED`）。
+> 即"老表没描述的 control 拒绝而非转发"的落点在 nested 转发路径，不在选表处。逻辑与讲义一致，位置需分清。
+> 另：`WindowPlacer` trait 除 place/withdraw/place_pool/withdraw_pool 外还有第五个方法 `revalidate_pools`（S9）。
 
 ### 3.5 加一个 release 要改什么
 
