@@ -191,6 +191,17 @@ cd /root/gpu-virt-lab/virtio-nvgpu/gen
 
 **这是把 S6 的"表间对比"升级为"表 vs 真值"对比。**
 
+> **实测结果（2026-12-15，python3.11 跑 rmallow_extract.py @ 595.99.02 ogkm）**：
+> 生成表 927 行，209 classes（147 allowed / 61 refused / 1 not compiled）。与 v595_71_05.rs 规范化对比：
+> - **AllowClass（alloc sizeof）：完全一致** ✓ —— S6"退化表恰好正确"**对 alloc_sizes 成立**
+> - **AllowCtrl（control 参数尺寸）：2 处真实漂移**：
+>   `0x00801306` 80→88 (+8)、`0xa0810124` 56→80 (+24)
+>
+> **细化论断**："本机退化表恰好正确"**仅对 alloc_sizes 成立**；control 参数尺寸在 595 系列内部
+> （595.71→595.99）已有 2 处漂移。原文把范围说宽了。**这反而强化 S16 核心：漂移连同一版本系列内部都在发生**，
+> `exact=false` 收紧 + 活表不是过度设计。
+> （注：实验机默认 python3.6 不支持 `subprocess.capture_output`，须用 python3.11 跑提取器。）
+
 ### 4.3 Tier 2：观察 GET_SYS_FILES 五节
 
 ```sh

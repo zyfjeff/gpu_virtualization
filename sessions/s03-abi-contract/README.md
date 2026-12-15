@@ -3,6 +3,7 @@
 > **Part I — 下降到用户态** · 约 2h · Tier 1 实验（裸机，已验证可跑）
 > 承接 S2 残留问题：*参数块里的指针、handle、fd 是什么？为什么恰好是不能过界的三件？*
 > **本讲自包含**：所需事实与代码全部写在这里。出处以 `文件:行` 标注。
+> **没有 GPU 驱动背景？** 本讲起术语密集（escape/RM/hClass/NVOC）。先读 [`reference/gpu-driver-primer.md`](../../reference/gpu-driver-primer.md)（10 分钟，用文件系统/ioctl 锚定心智模型）再进来。
 > 代码锚点见 [code-reading.md](code-reading.md)
 
 ---
@@ -173,7 +174,7 @@ struct NVOS64_PARAMETERS {
 |---|---|
 | `hClient` | 谁在操作。**client 是权限与生命周期的根**，通常一个进程一个 |
 | `hParent` | 新对象挂在谁下面 → **对象构成一棵树** |
-| `hObject` | 新对象自己的 handle，**由调用者选定，不是内核分配** |
+| `hObject` | 新对象自己的 handle，**由调用者选定，不是内核分配**（**client 根例外：RM 赋值**，见 S5 walkthrough 真机实证） |
 | `hClass` | 新对象的类型 |
 
 `ARCHITECTURE.md:80-84`：

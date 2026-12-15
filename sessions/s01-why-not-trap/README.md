@@ -82,6 +82,23 @@
 
 而且更致命的：**host 拥有 buffer，guest 拿不到真实 GPU 指针**。于是 guest 里的 compositor 无法追踪 buffer，guest 也无法本地做 NVENC 编码（编码需要 GPU 指针）。`ARCHITECTURE.md:43-45` 记的就是这个。
 
+**路线②的计算侧变体：CUDA API remoting（libcuda 拦截）**
+
+Venus/virgl 是图形界的故事。计算界同一思路有更直接的实现：**在 guest 里拦截 CUDA API，RPC 到 host 执行**（rCUDA、vCUDA、GVirtuS 等）——把 `libcuda.so` 换成 stub（或 `LD_PRELOAD` 劫持），每个 `cu*`/`cuda*` 调用转发给 host 的真驱动。容器界的 HAMi/libvgpu.so hook 的也是这一层（目标是配额/节流，不是 VM 虚拟化；上游 `docs/gpu-sharing-design-comparison.md` 有详细对比）。
+
+注意它与"模拟硬件"的关键区别：**拦截面是公开、有文档的 CUDA API，不是闭源硬件 ISA**。所以闭源 UMD 不妨碍这条路**可行**——不需要理解命令缓冲，真 libcuda 在 host 跑。"NVIDIA 世界无法转发 API"是过强表述：无法自建的是*说硬件协议的假 UMD*，不是*公开 API 边界上的 RPC stub*。
+
+但它继承路线②的全部代价，还多两条自己的：
+
+1. **跨界 ∝ 调用数**：每个 `cudaLaunchKernel`/`cudaMemcpy` 一次 RPC（批处理可摊薄传输，摊不掉逐调用的序列化与重放）。
+2. **指针语义破裂**：`cudaMalloc` 返回的 device 指针是 host 侧地址，guest 里无意义；`cudaMemcpy` 的 host 指针要求 host 读 guest 内存——要么数据逐次跨界，要么自建内存注册机制（等于重新发明 S8）。
+3. **追 API 面**：CUDA API 每个 release 演化（`cuGetProcAddress`、graphs、stream-ordered 分配……），stub 要永远追。
+4. **逐 API 竖井（结构性致命伤）**：CUDA remoting 对 Vulkan/GL/NVENC/NVDEC 毫无作用，每个 API 要一个自己的拦截器。而**所有 API 都收敛到同一套 ioctl ABI**（S2 验证）——转发这个"窄腰"，一套机制让全部 API 工作，包括你没听说过的闭源 API。
+
+所以这条路在"HPC 集群、API 使用面窄、延迟可容忍"的生态位里成立（rCUDA 的真实生态），但对本项目的目标（多 VM 共享、全生态保真、O(1) 跨界），被路线③支配。
+
+> **深潜**：拦截点陷阱（本机实测：cudart 静态链接 + dlopen/dlsym 解析，LD_PRELOAD 覆盖符号为何失败）、kernel 注册旅程、五个硬问题、代表系统（rCUDA/vCUDA/GVirtuS/BitFusion/cricket）、CUDA graphs 缓解、以及含直通/vGPU/MIG/容器 hook 的**七路线全景对比**，见 [`reference/virt-routes.md`](../../reference/virt-routes.md)。
+
 ### 约束 C：那还剩什么？
 
 把两条堵死的路划掉，剩下的空间是：
@@ -138,12 +155,15 @@ UMD 与内核之间唯一的契约是什么？`/dev/nvidia*` 上的 **ioctl + mm
 
 ### 3.3 三条路的谱系
 
+> **总览图**：[`assets/s1-routes-map.md`](../../assets/s1-routes-map.md) —— 按栈层次给全部八条路线归位（含直通/vGPU/MIG/容器 hook），mermaid 渲染。
+
 `docs/gpu-sharing-design-comparison.md` §15.1 列了七个选项按隔离强度排序。本讲只需记住三档：
 
 | 路线 | 代表 | 跨界的东西 | 致命约束 |
 |---|---|---|---|
 | 模拟硬件 | kayfabe | MMIO trap + 命令解析 | 硬件 ISA 闭源，知识不可得 |
-| 转发 API | Venus / virgl | 每个图形调用 | 调用数 ∝ 工作量；guest 无真实 GPU 指针 |
+| 转发 API（图形） | Venus / virgl | 每个图形调用 | 调用数 ∝ 工作量；guest 无真实 GPU 指针 |
+| 转发 API（计算） | rCUDA / vCUDA / GVirtuS（libcuda 拦截） | 每个 CUDA 调用 | 同上，另加：逐 API 竖井、追 API 面演化 |
 | **转发内核 ABI** | **virtio-nvgpu**、gVisor nvproxy | **只有设置期 ioctl** | ABI 随 release 漂移（可治，见 S16） |
 
 Intel/AMD 的 **DRM native context** 是同一思路的"官方版本"：guest 跑真驱动，只有提交跨界。NVIDIA 没有对应物，且因为 UMD 闭源，外部无法自建 —— 所以只能转发内核 ABI。（`ARCHITECTURE.md:47-53`）

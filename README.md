@@ -104,10 +104,11 @@ RM 权限模型与四层防护 —— **全部写在讲义里**，关键代码�
 ## 怎么学
 
 1. 读 [`SYLLABUS.md`](SYLLABUS.md) 看完整问题链与每讲的代码锚点（图见 [`assets/problem-chain.md`](assets/problem-chain.md)）
-2. 按 [`SETUP.md`](SETUP.md) 准备环境（T1 几乎零成本）
-3. 从 [`sessions/s01-why-not-trap/`](sessions/s01-why-not-trap/) 开始，**按顺序**——问题链是有依赖的
-4. 每讲：先读 `README.md` 的问题与第一性原理段，**自己试着推一遍**，再看代码印证，然后跑实验
-5. 配套 `code-reading.md` 给精确的阅读顺序与"本讲不要读什么"
+2. **没有 GPU 驱动背景**：先读 [`reference/gpu-driver-primer.md`](reference/gpu-driver-primer.md)（10 分钟心智模型：RM=资源文件系统、escape=私有子命令号），S3 起术语密集
+3. 按 [`SETUP.md`](SETUP.md) 准备环境（T1 几乎零成本）
+4. 从 [`sessions/s01-why-not-trap/`](sessions/s01-why-not-trap/) 开始，**按顺序**——问题链是有依赖的
+5. 每讲：先读 `README.md` 的问题与第一性原理段，**自己试着推一遍**，再看代码印证，然后跑实验
+6. 配套 `code-reading.md` 给精确的阅读顺序与"本讲不要读什么"
 
 ## 目录
 
@@ -120,7 +121,7 @@ labs/setup/            实验 0：环境准备脚本（含 KVM 探针）
 labs/baremetal/        Tier 1 实验
 labs/vm/               Tier 2 实验
 labs/common/           共享工具
-reference/             machine-facts / primer-map / glossary
+reference/             machine-facts / primer-map / glossary / gpu-driver-primer（零 GPU 基础补课）/ virt-routes（七路线全景对比）
 assets/                图
 ```
 

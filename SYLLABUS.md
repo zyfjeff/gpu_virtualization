@@ -3,6 +3,7 @@
 > 每讲格式：**问题** → 第一性原理要点 → 代码锚点 → 实验 → **残留问题**（指向下一讲）
 > 代码锚点相对 `/root/code/virtio-nvgpu`；**ogkm** = `NVIDIA/open-gpu-kernel-modules`。
 > **讲义自包含**：所需知识已写进各讲，`文件:行` 是出处标注而非"去别处看"。
+> **零 GPU 驱动背景**：S3 起术语密集，先读 [`reference/gpu-driver-primer.md`](reference/gpu-driver-primer.md)（10 分钟心智模型）。
 > 状态：✅ 讲义与代码锚点完成（T1 实验已真跑验证；T2 实验待 guest kernel/rootfs 环境） · 🔧 进行中 · ⬜ 待做
 >
 > **T1 实验已真跑通过的讲次**：S1（ioctl 恒 537）、S2（ldd/LD_DEBUG/ICD/BAR）、S3（sniffer 解码 + status=0x56 实例）、S4（ogkm 解剖）、S5（对象树 + 20 class 名）、S6（ABI 漂移量化）、S9（带宽 6 GB/s，**并据此修正了 S1 的过强论断**）、S12（GSP 观测）、S14（裸机对照组全 PASS）
@@ -15,10 +16,11 @@
 ### ✅ S1｜你会虚拟化网卡，那你会虚拟化 GPU 吗？
 `sessions/s01-why-not-trap/`
 
-- **第一性原理**：三约束推导 —— 帧数据 ~2 GB/s（不能拷贝）、命令缓冲由闭源 UMD 写且格式闭源（host 无法解析 → 模拟硬件堵死）、转发 API 则跨界数 ∝ 工作量且 guest 无真实 GPU 指针。剩下唯一空间：UMD 留 guest，虚拟化 ioctl + mmap。**可检验预言：ioctl 次数与工作量 N 无关。**
+- **第一性原理**：三约束推导 —— 帧数据 ~2 GB/s（不能拷贝）、命令缓冲由闭源 UMD 写且格式闭源（host 无法解析 → 模拟硬件堵死）、转发 API 则跨界数 ∝ 工作量且 guest 无真实 GPU 指针（图形：Venus/virgl；计算：rCUDA 式 libcuda 拦截——公开 API 边界可行，但逐 API 竖井）。剩下唯一空间：UMD 留 guest，虚拟化 ioctl + mmap。**可检验预言：ioctl 次数与工作量 N 无关。**
 - **代码**：`ARCHITECTURE.md:8-53`（813691 帧 / 59 帧一条消息）、`driver/README.md:13-22`（刻意不理解 RM）、`gen/src/ioctl.rs:5-66`、`driver/virtio_gpu_nv.c:366-401`（NVOS54=32B / NVOS64=48B）
 - **实验 T1**：`labs/baremetal/s01-ioctl-count/` — **实测 ioctl 恒为 537（N=1,10,100,1000）**，B 组含 per-iteration memcpy 也是 537。解码出 RM_CONTROL 250 次 / RM_ALLOC 126 次占 70%，type=`0x46`=`'F'`，size 与结构体逐字节吻合
 - **残留**：那 537 个 ioctl 构成的"内核 ABI"到底是什么？→ **S2**
+- **延伸阅读**：[`reference/virt-routes.md`](reference/virt-routes.md) —— 七路线全景 + CUDA API remoting 深潜（拦截点本机实测）；[`assets/s1-routes-map.md`](assets/s1-routes-map.md) —— 层次×路线总览图
 
 ---
 

@@ -195,6 +195,15 @@ NVOS64 RM_ALLOC: ... pAllocParms=0x7ffde2376840 ...   ← guest 进程栈地址
 
 **延伸（学生自己做）**：在裸机上写个程序，`open("/dev/nvidiactl")` 后故意把 `REGISTER_FD` 的 `ctl_fd` 改成一个**存在但无关**的 fd（如 `open("/dev/null")` 的返回值），观察 RM 是否报错。**若不报错，就实证了"fd 最安静"。**
 
+> ⚠️ **实测注记（2026-12-14）**：上面这个延伸实验的前提**不成立于 REGISTER_FD**——它管得极严，
+> 传 `/dev/null` 和 `/dev/nvidia1` **都报 EINVAL**，只有真控制 fd 才过。三重检查：
+> ① `nv_get_file_private`（nv.c:4342）校验 **major==195** + minor 合法（/dev/null major=1 挂）；
+> ② `nv_verify_nvfp_control_or_put`（escape.c:947）**还必须是控制设备**（nvidia1 是卡节点挂）；
+> ③ 禁止自引用/已链接 fd。
+> **"fd 最安静"的真正舞台是 §3.4 的 event nested fd 与 NVOS02 内嵌 fd**——那些 fd 被当作对象/文件关联，
+> 错实例不报"坏 fd"而报 `OBJECT_NOT_FOUND`（"Failed to allocate semaphore event"），**报错但指向错误方向**。
+> 结论修正：不是所有 fd 入口都一样安静；REGISTER_FD 是严的，危险在把 fd 当关联用的路径。
+
 ### 4.2 Tier 2（VM，需实验 0 环境）：观察翻译发生
 
 ```sh
